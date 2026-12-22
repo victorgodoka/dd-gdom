@@ -3,10 +3,11 @@
 Build a mute button that asks Godot to mute or unmute the master bus. The button updates when C# sends back the
 actual mute state. [Install](Installation.md) the addon first.
 
+The example has two files: one HTML page and one C# script. It takes about five minutes.
+
 ## 1. Create the page
 
-Save this as `res://ui/index.html`. The page asks for the current state on load, so the button also works when
-the game starts muted.
+Save this as `res://ui/index.html`.
 
 ```html
 <!doctype html>
@@ -32,6 +33,17 @@ the game starts muted.
   </script>
 </html>
 ```
+
+What the script does:
+
+| Line | Purpose |
+| --- | --- |
+| `window.__godotReceive = …` | Defines the function the game calls. The game sends `"muted"` or `"unmuted"`, and the page updates the label. |
+| `button.onclick = …` | Sends `"audio.toggle"` to the game on each click. |
+| `window.godotHost.post("audio.state")` | Asks for the current state when the page loads, so the button also works when the game starts muted. |
+
+The page doesn’t guess the new state after a click. It waits for the game to send the state back. The game stays
+the single source of truth.
 
 ## 2. Connect the scene
 
@@ -65,6 +77,16 @@ public partial class AudioMenu : Node
 }
 ```
 
+What the script does:
+
+| Line | Purpose |
+| --- | --- |
+| `using Gdom;` | Imports the addon’s namespace. |
+| `ui.MessageReceived += …` | Runs the handler for each string the page sends. |
+| `AudioServer.SetBusMute(…)` | Flips the mute state when the page sends `"audio.toggle"`. |
+| `return;` | Ignores any message other than the two the page sends. |
+| `ui.Post(…)` | Sends the current state to the page, which calls `window.__godotReceive`. |
+
 ## 3. Run the scene
 
 1. Save the scene.
@@ -75,14 +97,35 @@ public partial class AudioMenu : Node
 
 ![The Mute audio button in the running AudioMenu scene](https://raw.githubusercontent.com/victorgodoka/dd-gdom/main/docs/quick-start.png)
 
-## How the channel works
+If the button stays on **Connecting…**, or you see no page, read [Troubleshooting](Troubleshooting.md).
 
-The channel passes strings unchanged. Choose your own format, or use [UiRouter](Typed-Messages.md) for structured
-messages.
+## What happened
+
+```mermaid
+sequenceDiagram
+    participant Page
+    participant Game as Game (AudioMenu.cs)
+    Page->>Game: "audio.state"
+    Game-->>Page: "unmuted"
+    Note over Page: Label: Mute audio
+    Page->>Game: "audio.toggle"
+    Note over Game: Mutes the master bus
+    Game-->>Page: "muted"
+    Note over Page: Label: Unmute audio
+```
+
+The channel passes strings unchanged:
 
 | Direction | Send | Receive |
 | --- | --- | --- |
 | Page → Godot | `window.godotHost.post(text)` | `ui.MessageReceived` |
 | Godot → page | `ui.Post(text)` | `window.__godotReceive` |
 
-Next: the full [GdomUi Node](GdomUi-Node.md) reference.
+## Next steps
+
+| To | Read |
+| --- | --- |
+| Hide the page and return to the game | [Showing and Hiding the UI](Showing-and-Hiding.md) |
+| Send structured data | [Messaging](Messaging.md) |
+| Get replies to requests without matching strings by hand | [Typed Messages](Typed-Messages.md) |
+| Add more pages, images, and styles | [Pages and Navigation](Pages-and-Navigation.md) |

@@ -8,29 +8,73 @@ bundling a browser engine. Start with a single HTML file or bring a React, Vue, 
 
 ![The HTML page sends two pings to Godot and displays the replies and live statistics](https://raw.githubusercontent.com/victorgodoka/dd-gdom/main/docs/demo.gif)
 
-## Start here
+## Is gDOM right for your game?
 
-| If you want to | Read |
+gDOM fits when these statements are true:
+
+- Your game uses **Godot 4 .NET** and C#.
+- You target **macOS, Windows, or Linux on X11**.
+- Your UI can cover the whole game window: a main menu, a pause menu, a settings screen, an inventory, or a HUD
+  with transparent areas.
+
+gDOM does not fit when you need one of these:
+
+- An HTML panel in part of the window, or Godot controls drawn on top of the page.
+- Mouse or keyboard input that reaches the game while the page is visible.
+- Android, iOS, web exports, or Wayland.
+- A project without C#.
+
+[How It Works](How-It-Works.md) explains where these limits come from.
+
+## Read in this order
+
+If you are new to gDOM, read these four pages first. They take about 20 minutes.
+
+1. [Installation](Installation.md): add the addon to your project.
+2. [Quick Start](Quick-Start.md): build a button that talks to C#.
+3. [How It Works](How-It-Works.md): learn the model behind the node.
+4. [Showing and Hiding the UI](Showing-and-Hiding.md): give input back to the game.
+
+## All pages
+
+### Get started
+
+| Page | Read it to |
 | --- | --- |
-| Add the addon to your project | [Installation](Installation.md) |
-| Get a page talking to C# in five minutes | [Quick Start](Quick-Start.md) |
-| Look up a property, method, or event | [GdomUi Node](GdomUi-Node.md) |
-| Send typed requests and events | [Typed Messages](Typed-Messages.md) |
-| Check your target platform | [Platform Support](Platform-Support.md) |
-| Ship the game | [Exporting](Exporting.md) |
-| Run the demo or the tests | [Demo and Tests](Demo-and-Tests.md) |
-| Fix something that doesn’t work | [Troubleshooting](Troubleshooting.md) |
+| [Installation](Installation.md) | Add the addon and check that it works |
+| [Quick Start](Quick-Start.md) | Get a page talking to C# |
+| [How It Works](How-It-Works.md) | Understand the web view, the `app://` address, and the message channel |
 
-## What you can build
+### Guides
 
-| What you want to build | How it works |
+| Page | Read it to |
 | --- | --- |
-| A pause menu | Call `ShowUi()` to focus the menu and `HideUi()` to return control to the game. The page keeps running while hidden. |
-| A menu with the game visible behind it | Enable `TransparentBackground` on macOS or Windows and leave parts of the page transparent. |
-| A settings screen | Send a value to C# and show the result in the page. Use [UiRouter](Typed-Messages.md) for requests and replies. |
+| [Showing and Hiding the UI](Showing-and-Hiding.md) | Build a pause menu or a transparent HUD and manage input |
+| [Messaging](Messaging.md) | Send strings and JSON between the page and the game |
+| [Typed Messages](Typed-Messages.md) | Use `UiRouter` and `GodotBridge` for requests, replies, and events |
+| [Storage](Storage.md) | Save values from the page to a file with `gdom.storage` |
+| [Errors](Errors.md) | Catch a `GdomError` and send your own error codes |
+| [Gamepad](Gamepad.md) | Read gamepad buttons and sticks in the page |
+| [Pages and Navigation](Pages-and-Navigation.md) | Organize files, load pages, and handle links |
+| [Using a Framework](Using-a-Framework.md) | Use Vite, React, Vue, Svelte, or another bundler |
+| [Debugging](Debugging.md) | Read console output and use the web inspector |
 
-## Know this limit first
+### Reference
 
-The web view fills the game window and sits above every Godot node. You can’t resize it to a panel or draw
-Godot controls on top of it. While it’s visible, it takes keyboard and mouse input, including over transparent
-areas. Call `HideUi()` when the player needs to control the game.
+| Page | Read it to |
+| --- | --- |
+| [GdomUi Node](GdomUi-Node.md) | Look up a property, method, or event of the node |
+| [UiRouter Reference](UiRouter-Reference.md) | Look up the C# router types |
+| [GodotBridge Reference](GodotBridge-Reference.md) | Look up the TypeScript client |
+| [Message Protocol](Message-Protocol.md) | Write your own client for the router |
+
+### Ship and maintain
+
+| Page | Read it to |
+| --- | --- |
+| [Platform Support](Platform-Support.md) | Check your target platform and its requirements |
+| [Exporting](Exporting.md) | Export the game with its pages |
+| [Security](Security.md) | Learn what the page can and can’t reach |
+| [Demo and Tests](Demo-and-Tests.md) | Run the demo, the tests, or the self-test, and generate the API documentation |
+| [Troubleshooting](Troubleshooting.md) | Fix something that doesn’t work |
+| [FAQ](FAQ.md) | Get a short answer to a common question |

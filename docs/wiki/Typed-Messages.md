@@ -1,7 +1,18 @@
 # Typed Messages
 
-`UiRouter` (C#) and `GodotBridge` (TypeScript) are optional. They use the same string channel as
-[GdomUi](GdomUi-Node.md). Each message is a JSON object with this structure:
+`UiRouter` (C#) and `GodotBridge` (TypeScript) are optional helpers. They use the same string channel as
+[Messaging](Messaging.md) and add three things:
+
+- **Requests with replies.** The page asks, the game answers, and the page gets a promise.
+- **Typed payloads.** The router converts JSON to your C# types and rejects payloads that don’t fit.
+- **Events.** The game tells the page something the page did not ask for.
+
+Use them when your page sends more than a few kinds of message, or when the page needs an answer to what it
+sends.
+
+## The idea
+
+Each message is a JSON object with a `type` and, optionally, a `payload`:
 
 ```json
 { "type": "settings.save", "payload": { "volume": 0.8 }, "id": "7" }
@@ -19,30 +30,134 @@ sequenceDiagram
     Game->>Page: { type: "level.finished", payload: { won: true } }
 ```
 
-## Game side: UiRouter
+You rarely write this JSON by hand. [Message Protocol](Message-Protocol.md) has the full specification.
 
-Use the `GdomUi` node as `ui`. The settings example assumes your game defines `SaveRequest` and `Save`.
+## Tutorial: a settings screen
+
+The page loads the current volume, lets the player change it, and shows an error when the game rejects a value.
+
+### Step 1: Create the router
+
+Create one `UiRouter` for each `GdomUi` node. Keep it in a field so you can emit events later.
 
 ```csharp
-var router = new UiRouter(ui);                              // GdomUi implements IUiHost
-router.On("app.info", () => new { version = "1.0" });       // the return value is the reply
-router.On<SaveRequest>("settings.save", r => Save(r));      // throw UiError to reply with an error
-router.Emit("level.finished", new { won = true });          // an event the page did not ask for
+using Godot;
+using Gdom;
+
+public partial class Settings : Node
+{
+    private UiRouter _router = null!;
+
+    public override void _Ready()
+    {
+        var ui = GetNode<GdomUi>("GdomUi");
+        _router = new UiRouter(ui);
+        _router.Diagnostic += message => GD.PushWarning($"[ui] {message}");
+
+        // Handlers go here.
+    }
+}
 ```
 
-| Member | Description |
-| --- | --- |
-| `On(type, handler)` | Registers a handler for a message without a payload. The return value is the reply. |
-| `On<TPayload>(type, handler)` | Registers a handler and deserializes the payload to `TPayload`. |
-| `Emit(type, payload)` | Sends an event the page did not ask for. The payload is optional. |
-| `Diagnostic` | Fires with a description when the router can’t parse a message, finds no handler, or catches an exception other than `UiError`. |
+The `Diagnostic` line prints the problems the page doesn’t see in full. Add it in each project.
 
-The router writes property names in camelCase and omits null values. If you register a second handler for the
-same type, `On` throws `ArgumentException`.
+### Step 2: Answer a request without a payload
 
-### Errors
+The handler’s return value becomes the reply. Return an anonymous object, a record, or any type the JSON
+serializer can write.
 
-The page receives only the error text you choose. This table shows the reply’s `error` value for each failure:
+```csharp
+int master = AudioServer.GetBusIndex("Master");
+
+_router.On("settings.load", () => new
+{
+    volume = Mathf.DbToLinear(AudioServer.GetBusVolumeDb(master)),
+    muted = AudioServer.IsBusMute(master),
+});
+```
+
+### Step 3: Answer a request with a payload
+
+Declare a type for the payload. The router fills it from the JSON.
+
+```csharp
+public sealed record VolumeRequest(float Volume);
+```
+
+```csharp
+_router.On<VolumeRequest>("settings.volume", request =>
+{
+    if (request.Volume is < 0 or > 1)
+        throw new UiError("Volume must be between 0 and 1.");
+
+    AudioServer.SetBusVolumeDb(master, Mathf.LinearToDb(request.Volume));
+    return null;
+});
+```
+
+Return `null` when the page needs no data back. The page’s promise still resolves, so the page knows the game
+handled the request.
+
+Throw `UiError` to reject the request with a message for the player. The page receives that text.
+
+### Step 4: Send an event
+
+Call `Emit` when the game has news for the page.
+
+```csharp
+_router.Emit("settings.changed", new { volume = 0.5f });
+```
+
+### Step 5: Call the game from the page
+
+Copy [`bridge.ts`](https://github.com/victorgodoka/dd-gdom/blob/main/addons/gdom_ui/client/bridge.ts) next to
+your TypeScript module. Describe your requests and events once, and the compiler checks each call.
+
+```ts
+import { GdomError, GodotBridge } from "./bridge";
+
+interface Requests {
+  "settings.load": { payload: void; reply: { volume: number; muted: boolean } };
+  "settings.volume": { payload: { volume: number }; reply: void };
+}
+
+interface Events {
+  "settings.changed": { volume: number };
+}
+
+export const godot = new GodotBridge<Requests, Events>();
+
+const settings = await godot.request("settings.load");
+slider.value = String(settings.volume);
+
+slider.addEventListener("change", async () => {
+  try {
+    await godot.request("settings.volume", { volume: Number(slider.value) });
+  } catch (error) {
+    if (error instanceof GdomError) showError(error.message);   // "Volume must be between 0 and 1."
+  }
+});
+
+godot.on("settings.changed", ({ volume }) => {
+  slider.value = String(volume);
+});
+```
+
+`slider` and `showError` stand for your own page code.
+
+## Naming
+
+- Property names travel in camelCase. The C# property `Volume` becomes `volume` in the page, and the router
+  reads either case from the page.
+- The router omits properties whose value is `null`.
+- Use dotted type names such as `settings.load`. The name `reply` is reserved for replies.
+- Each type has one handler. If you register a second handler for the same type, `On` throws
+  `ArgumentException`.
+
+## Errors
+
+The page receives only the error text you choose. Other exceptions stay in the game, so a stack trace or a file
+path doesn’t reach the page.
 
 | Failure in the game | `error` value in the reply |
 | --- | --- |
@@ -52,41 +167,76 @@ The page receives only the error text you choose. This table shows the reply’s
 | A typed handler receives no payload | `'<type>' requires a payload.` |
 | No handler is registered for the type | `Unknown message '<type>'.` |
 
-To log these failures in the game, subscribe to `router.Diagnostic`. It reports full exceptions, unknown types,
-and JSON the router can’t parse.
+On the page, a failed request rejects its promise with an `Error` whose `message` is the text above.
 
-## Page side: GodotBridge
+The `Diagnostic` event reports what the page doesn’t see:
 
-Copy [`bridge.ts`](https://github.com/victorgodoka/dd-gdom/blob/main/addons/gdom_ui/client/bridge.ts) next to your TypeScript module for this example.
+| Diagnostic text | Cause |
+| --- | --- |
+| `Unreadable message: …` | The page sent text that isn’t valid JSON for a message. |
+| `Message without a type.` | The JSON has no `type`. |
+| `No handler for '<type>'.` | No handler is registered for the type. |
+| `'<type>' failed: …` | A handler threw an exception other than `UiError`. The text includes the full exception. |
 
-```ts
-import { GodotBridge } from "./bridge";
+## Messages without a reply
 
-interface Requests {
-  "app.info": { payload: void; reply: { version: string } };
-}
+The page can send a message without an `id` when it needs no answer. The handler runs, and the router sends
+nothing back. `GodotBridge` always sends an `id`, so use the raw channel for this:
 
-interface Events {
-  "level.finished": { won: boolean };
-}
-
-export const godot = new GodotBridge<Requests, Events>();
-const info = await godot.request("app.info");
-console.log(info.version);
-const off = godot.on("level.finished", (result) => console.log(result.won));
+```js
+window.godotHost.post(JSON.stringify({ type: "menu.closed" }));
 ```
 
-- `request` returns a promise. If the request fails, the promise rejects with the game’s error text.
-- `on` returns a function. Call it to remove the listener.
-- `GodotBridge` connects to the game on the first call, not on import, so you can import the module during
-  prerender.
-- If the page isn’t running in the game, the first call throws `Godot host not found`.
-
-`bridge.ts` has no dependencies. You can also import it from the addon folder without copying it. If you do that
-with Vite, add the addon path to `server.fs.allow`.
+The game handles it with the same `On` call. The router ignores the handler’s return value.
 
 ## Without TypeScript
 
-You don’t need `bridge.ts`. Send and parse the same JSON with `window.godotHost.post` and
-`window.__godotReceive`. The demo’s [`app.js`](https://github.com/victorgodoka/dd-gdom/blob/main/addons/gdom_ui/demo/www/app.js) does this in plain
-JavaScript.
+You don’t need `bridge.ts`. [Message Protocol](Message-Protocol.md#a-minimal-client) has a client for requests
+and events in about 30 lines of plain JavaScript, and lists what a client must do.
+
+## Test your handlers
+
+`UiRouter` doesn’t use Godot. It talks to an `IUiHost`, and `GdomUi` is one implementation. In a test project,
+pass a fake host and play the part of the page. The addon’s own tests work this way:
+
+```csharp
+internal sealed class FakeUiHost : IUiHost
+{
+    public event Action<string>? MessageReceived;
+
+    public List<UiEnvelope> Posted { get; } = [];
+
+    public void Post(string json) => Posted.Add(JsonSerializer.Deserialize<UiEnvelope>(json, UiRouter.Json)!);
+
+    public void SetVisible(bool visible)
+    {
+    }
+
+    public void FromPage(string json) => MessageReceived?.Invoke(json);
+}
+```
+
+```csharp
+[Fact]
+public void RequestGetsReplyWithSameId()
+{
+    var host = new FakeUiHost();
+    new UiRouter(host).On("app.info", () => new { Version = "1.0" });
+
+    host.FromPage("""{"type":"app.info","id":"7"}""");
+
+    var reply = Assert.Single(host.Posted);
+    Assert.Equal("reply", reply.Type);
+    Assert.Equal("7", reply.Id);
+    Assert.Equal("1.0", reply.Payload!.Value.GetProperty("version").GetString());
+}
+```
+
+For this to work, your handlers must not call Godot APIs, or your test must run inside Godot. Keep the logic
+you want to test in plain C# classes and call them from the handlers.
+
+## Reference
+
+- [UiRouter Reference](UiRouter-Reference.md): each C# type and member.
+- [GodotBridge Reference](GodotBridge-Reference.md): each TypeScript member.
+- [Message Protocol](Message-Protocol.md): the JSON on the wire.

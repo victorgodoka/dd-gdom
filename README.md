@@ -81,7 +81,7 @@ Older versions are untested.
 | Platform | Native web view | Requirements | Transparent background |
 | --- | --- | --- | --- |
 | macOS | WKWebView | Built in | Yes |
-| Windows | WebView2 | WebView2 Runtime, included with Windows 11 and current Windows 10 installations | Yes |
+| Windows | WebView2 | WebView2 Runtime, included with Windows 11 and current Windows 10 installations. You can also [ship it with your game](docs/wiki/Platform-Support.md#ship-the-runtime-with-your-game). | Yes |
 | Linux (X11) | WebKitGTK | `libgtk-3` and `libwebkit2gtk-4.1` | No |
 
 The Linux backend compiles but hasn’t been tested on a Linux machine.
@@ -238,6 +238,8 @@ for structured messages.
 | `ShowOnReady` | `true` | Shows the web view when the start page has loaded. A call to `ShowUi` or `HideUi` overrides it. |
 | `TransparentBackground` | `false` | Lets the game show through transparent areas of the page. The node reads it when it enters the tree. Linux doesn’t support it. If the platform can’t make the web view transparent, the node writes a warning. |
 | `DeveloperTools` | `true` | Makes the web inspector available (right-click, then Inspect Element). Release builds always disable it. |
+| `StoragePath` | `user://gdom_storage.json` | The file that `gdom.storage` saves its values in. |
+| `ForwardGamepad` | `true` | Sends gamepad buttons and axes to the page as `gdom:gamepad` events while the web view is visible. |
 
 ### Methods, events, and state
 
@@ -251,12 +253,35 @@ for structured messages.
 | `Navigate(string page)` | Loads another page from `ContentRoot`. The path can include a query string or a fragment. If you call it before the node enters the tree, the node loads that page instead of `StartPage`. |
 | `EvaluateJavaScript(string script)` | Runs a script in the current page. It doesn’t return a result. |
 | `PageReady` | Fires each time a page has loaded and can receive messages. |
-| `IsSupported` | `true` if a web view is available on this platform. |
+| `IsSupported` | `true` if a web view is available. `false` on an unsupported platform, and on Windows without the WebView2 Runtime. |
 | `IsPageReady` | `true` if the current page has loaded. |
 | `IsUiVisible` | `true` if the web view is visible. |
+| `Storage` | The storage the page uses as `gdom.storage`, for the game’s own reads and writes. |
 
-For message queues, page addresses, external links, console output, and page crashes, read
-[GdomUi Node: Behavior](docs/wiki/GdomUi-Node.md#behavior).
+The guides explain how the node behaves:
+
+- [Messaging](docs/wiki/Messaging.md): message queues, order, and threading.
+- [Pages and Navigation](docs/wiki/Pages-and-Navigation.md): page addresses, missing files, and external links.
+- [Debugging](docs/wiki/Debugging.md): console output and the web inspector.
+
+### What each page gets
+
+The addon injects two objects into each page before the page’s scripts run.
+
+| In the page | Use it to |
+| --- | --- |
+| `window.godotHost.post(text)` | Send a string to the game. |
+| `window.gdom.storage` | Save values to a file the game owns. See [Storage](docs/wiki/Storage.md). |
+| `gdom:gamepad` events on `window` | Read gamepad buttons and sticks. See [Gamepad](docs/wiki/Gamepad.md). |
+
+```js
+await gdom.storage.set("settings", { volume: 0.8 });
+const settings = await gdom.storage.get("settings");   // { volume: 0.8 }, or null if the key doesn’t exist
+await gdom.storage.delete("settings");
+```
+
+Each storage method returns a promise and rejects with a `GdomError`, which has a `code` and a `message`.
+[Errors](docs/wiki/Errors.md) lists the codes.
 
 ## Typed messages with UiRouter
 
@@ -327,11 +352,13 @@ console.log(info.version);
 const off = godot.on("level.finished", (result) => console.log(result.won));
 ```
 
-- `request` returns a promise. If the request fails, the promise rejects with the game’s error text.
+- `request` returns a promise. If the request fails, the promise rejects with a `GdomError` that carries the
+  game’s `code` and `message`. In C#, throw `new UiError(message, code)` to choose them.
 - `on` returns a function. Call it to remove the listener.
 - `GodotBridge` connects to the game on the first call, not on import, so you can import the module during
   prerender.
-- If the page isn’t running in the game, the first call throws `Godot host not found`.
+- If the page isn’t running in the game, the first call throws a `GdomError` with the code `host_unavailable`.
+- The file also exports a typed `storage` object and the types for the `gdom:gamepad` event.
 
 `bridge.ts` has no dependencies. You can also import it from the addon folder without copying it. If you do that
 with Vite, add the addon path to `server.fs.allow`.
@@ -345,13 +372,15 @@ The Godot exporter doesn’t include raw web files, so `GdomUi.props` embeds eve
 the game assembly when you build. `GdomUi` reads each file from the project folder first. If the file isn’t
 there, `GdomUi` reads the embedded copy.
 
-On Windows, your players need the WebView2 Runtime. If it isn’t installed, the addon writes an error with the
-download link, and the game runs without the web view.
+On Windows, your players need the WebView2 Runtime. If it isn’t installed, `IsSupported` is `false`, and the
+addon writes an error with the download link. To remove that dependency,
+[ship the runtime with your game](docs/wiki/Platform-Support.md#ship-the-runtime-with-your-game). The build
+copies `WebView2Loader.dll` to the export for you.
 
 ## Tests
 
-The release zip doesn’t include the tests, so clone the repository to run them. The router files don’t use
-Godot, so you only need the .NET SDK:
+The release zip doesn’t include the tests, so clone the repository to run them. The router and storage files
+don’t use Godot, so you only need the .NET SDK:
 
 ```sh
 dotnet test addons/gdom_ui/tests
@@ -366,6 +395,21 @@ godot --path . addons/gdom_ui/demo/GdomUiDemo.tscn -- --gdom-selftest
 The self-test logs each step with a `[demo]` prefix and quits the game when it finishes.
 [Demo and Tests](docs/wiki/Demo-and-Tests.md#web-view-self-test) lists the steps and the warnings to expect.
 
+## TypeScript
+
+The project’s web code is TypeScript. `addons/gdom_ui/bridge.js` and the demo’s `app.js` are generated files:
+edit `client/host.ts` and `demo/src/app.ts`, then rebuild in the `web/` folder of a repository clone.
+
+```sh
+cd web
+npm ci
+npm run typecheck
+npm run build
+```
+
+The repository commits the generated files, so the release zip works without Node. Your own pages can use
+TypeScript or plain JavaScript.
+
 ## Documentation
 
 The [docs/wiki](docs/wiki/Home.md) folder holds the full documentation. GitHub Actions publishes it to the
@@ -373,14 +417,28 @@ repository wiki.
 
 | Page | Read it to |
 | --- | --- |
-| [Installation](docs/wiki/Installation.md) | Add the addon, or use a framework build folder |
+| [Installation](docs/wiki/Installation.md) | Add the addon and check that it works |
 | [Quick Start](docs/wiki/Quick-Start.md) | Get a page talking to C# |
-| [GdomUi Node](docs/wiki/GdomUi-Node.md) | Look up a property, method, event, or behavior |
-| [Typed Messages](docs/wiki/Typed-Messages.md) | Send typed requests and events |
+| [How It Works](docs/wiki/How-It-Works.md) | Understand the web view, the `app://` address, and the message channel |
+| [Showing and Hiding the UI](docs/wiki/Showing-and-Hiding.md) | Build a pause menu or a transparent page and manage input |
+| [Messaging](docs/wiki/Messaging.md) | Send strings and JSON between the page and the game |
+| [Typed Messages](docs/wiki/Typed-Messages.md) | Use `UiRouter` and `GodotBridge` |
+| [Storage](docs/wiki/Storage.md) | Save values from the page to a file with `gdom.storage` |
+| [Errors](docs/wiki/Errors.md) | Catch a `GdomError` and send your own error codes |
+| [Gamepad](docs/wiki/Gamepad.md) | Read gamepad buttons and sticks in the page |
+| [Pages and Navigation](docs/wiki/Pages-and-Navigation.md) | Organize files, load pages, and handle links |
+| [Using a Framework](docs/wiki/Using-a-Framework.md) | Use Vite, React, Vue, Svelte, or another bundler |
+| [Debugging](docs/wiki/Debugging.md) | Read console output and use the web inspector |
+| [GdomUi Node](docs/wiki/GdomUi-Node.md) | Look up a property, method, or event |
+| [UiRouter Reference](docs/wiki/UiRouter-Reference.md) | Look up the C# router types |
+| [GodotBridge Reference](docs/wiki/GodotBridge-Reference.md) | Look up the TypeScript client |
+| [Message Protocol](docs/wiki/Message-Protocol.md) | Write your own client for the router |
 | [Platform Support](docs/wiki/Platform-Support.md) | Check your target platform |
 | [Exporting](docs/wiki/Exporting.md) | Ship the game |
+| [Security](docs/wiki/Security.md) | Learn what the page can and can’t reach |
 | [Demo and Tests](docs/wiki/Demo-and-Tests.md) | Run the demo, the router tests, or the self-test |
 | [Troubleshooting](docs/wiki/Troubleshooting.md) | Fix something that doesn’t work |
+| [FAQ](docs/wiki/FAQ.md) | Get a short answer to a common question |
 
 ## Support gDOM
 

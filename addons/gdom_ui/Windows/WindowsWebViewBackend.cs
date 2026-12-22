@@ -16,14 +16,18 @@ namespace Gdom.Windows;
 /// WebView2 is created asynchronously, so calls made before it exists are remembered and applied once it does.
 /// It raises its events on the thread that created it, which is Godot's main thread. The bridge's three
 /// channels share WebView2's single message channel, as <c>channel</c>, a line break, then the text.
-/// Needs the WebView2 Runtime, which ships with Windows 11 and current Windows 10.
+/// Needs the WebView2 Runtime, which ships with Windows 11 and current Windows 10. A game can also ship a
+/// Fixed Version runtime in a <c>WebView2Runtime</c> folder next to its executable, which is then used instead
+/// of the installed one.
 /// </remarks>
 [SupportedOSPlatform("windows")]
 internal sealed partial class WindowsWebViewBackend : IWebViewBackend
 {
 	private const string Scheme = "app";
+	private const string FixedRuntimeFolderName = "WebView2Runtime";
 
 	private readonly WebViewBackendOptions _options;
+	private readonly string? _runtimeFolder;
 	private CoreWebView2Environment? _environment;
 	private CoreWebView2Controller? _controller;
 	private string? _pendingUrl;
@@ -53,12 +57,40 @@ internal sealed partial class WindowsWebViewBackend : IWebViewBackend
 	public event Action? ContentProcessTerminated;
 
 	/// <summary>
-	/// Starts creating the web view, hidden, inside the given window.
+	/// Checks that WebView2 can run, then starts creating the web view, hidden, inside the given window.
 	/// </summary>
+	/// <remarks>
+	/// The check is done here, before the asynchronous creation, so a missing runtime fails at once and the node
+	/// reports the platform as unsupported instead of waiting for a page that will never load.
+	/// </remarks>
 	/// <param name="options">The window handle, bridge script and content resolver.</param>
+	/// <exception cref="InvalidOperationException">The loader library or the WebView2 Runtime is missing.</exception>
 	public WindowsWebViewBackend(WebViewBackendOptions options)
 	{
 		_options = options;
+
+		var assemblyFolder = Path.GetDirectoryName(typeof(WindowsWebViewBackend).Assembly.Location);
+		var architecture = RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant();
+		var loaderFolder = Path.Combine(string.IsNullOrEmpty(assemblyFolder) ? AppContext.BaseDirectory : assemblyFolder, "runtimes", $"win-{architecture}", "native");
+		if (!File.Exists(Path.Combine(loaderFolder, "WebView2Loader.dll")))
+			throw new InvalidOperationException($"WebView2Loader.dll is missing from {loaderFolder}. Rebuild the C# project and export again.");
+		CoreWebView2Environment.SetLoaderDllFolderPath(loaderFolder);
+
+		var fixedRuntime = Path.Combine(Path.GetDirectoryName(OS.GetExecutablePath()) ?? string.Empty, FixedRuntimeFolderName);
+		_runtimeFolder = Directory.Exists(fixedRuntime) ? fixedRuntime : null;
+
+		string? version;
+		try
+		{
+			version = CoreWebView2Environment.GetAvailableBrowserVersionString(_runtimeFolder);
+		}
+		catch (WebView2RuntimeNotFoundException)
+		{
+			version = null;
+		}
+		if (string.IsNullOrEmpty(version))
+			throw new InvalidOperationException("the WebView2 Runtime is not installed. Get it from https://developer.microsoft.com/microsoft-edge/webview2/, or ship a Fixed Version runtime in a WebView2Runtime folder next to the game's executable.");
+
 		Initialize();
 	}
 
@@ -112,20 +144,17 @@ internal sealed partial class WindowsWebViewBackend : IWebViewBackend
 	/// <summary>
 	/// Creates the WebView2 environment and control, wires their events and applies the calls made meanwhile.
 	/// </summary>
+	/// <remarks>
+	/// The profile is kept under <c>user://webview2</c>: by default WebView2 keeps it next to the executable,
+	/// which is read-only once the game is installed.
+	/// </remarks>
 	private async void Initialize()
 	{
 		try
 		{
-			// WebView2Loader.dll is copied next to the game's assembly by GdomUi.props.
-			var assemblyFolder = Path.GetDirectoryName(typeof(WindowsWebViewBackend).Assembly.Location);
-			var architecture = RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant();
-			CoreWebView2Environment.SetLoaderDllFolderPath(
-				Path.Combine(string.IsNullOrEmpty(assemblyFolder) ? AppContext.BaseDirectory : assemblyFolder, "runtimes", $"win-{architecture}", "native"));
-
 			var environmentOptions = new CoreWebView2EnvironmentOptions(
 				customSchemeRegistrations: [new CoreWebView2CustomSchemeRegistration(Scheme) { TreatAsSecure = true, HasAuthorityComponent = true }]);
-			// WebView2 keeps its profile next to the executable by default, which is read-only once installed.
-			var environment = await CoreWebView2Environment.CreateAsync(null, ProjectSettings.GlobalizePath("user://webview2"), environmentOptions);
+			var environment = await CoreWebView2Environment.CreateAsync(_runtimeFolder, ProjectSettings.GlobalizePath("user://webview2"), environmentOptions);
 			var controller = await environment.CreateCoreWebView2ControllerAsync((IntPtr)_options.WindowHandle);
 			if (_disposed)
 			{
@@ -246,6 +275,10 @@ internal sealed partial class WindowsWebViewBackend : IWebViewBackend
 	/// <summary>
 	/// Keeps the view on <c>app://</c>, sends web links to the system browser and reports new documents.
 	/// </summary>
+	/// <remarks>
+	/// A change of fragment alone stays in the same document, so no ready signal will follow it and no new
+	/// document is reported.
+	/// </remarks>
 	/// <param name="view">The web view.</param>
 	/// <param name="e">The navigation about to start.</param>
 	private void OnNavigationStarting(CoreWebView2 view, CoreWebView2NavigationStartingEventArgs e)
@@ -258,7 +291,6 @@ internal sealed partial class WindowsWebViewBackend : IWebViewBackend
 			return;
 		}
 
-		// A change of fragment alone stays in the same document, so no ready signal will follow it.
 		var target = e.Uri.Split('#');
 		var current = view.Source.Split('#');
 		var fragmentOnly = target.Length > 1 && target[0] == current[0] && target[1] != (current.Length > 1 ? current[1] : "");

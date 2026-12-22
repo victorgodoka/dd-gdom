@@ -252,6 +252,8 @@ for structured messages.
 | `SetUiVisible(bool)` | Same as `ShowUi()` for `true` and `HideUi()` for `false`. |
 | `Navigate(string page)` | Loads another page from `ContentRoot`. The path can include a query string or a fragment. If you call it before the node enters the tree, the node loads that page instead of `StartPage`. |
 | `EvaluateJavaScript(string script)` | Runs a script in the current page. It doesn’t return a result. |
+| `Mount(string urlPrefix, string folder)` | Serves one more folder under `app://ui/<urlPrefix>/`, for files the game creates or downloads while it runs. The page reads them with `fetch`, `<img>`, and the like. |
+| `Unmount(string urlPrefix)` | Stops serving a mounted folder. Returns `true` if the prefix was mounted. |
 | `PageReady` | Fires each time a page has loaded and can receive messages. |
 | `IsSupported` | `true` if a web view is available. `false` on an unsupported platform, and on Windows without the WebView2 Runtime. |
 | `IsPageReady` | `true` if the current page has loaded. |
@@ -261,7 +263,8 @@ for structured messages.
 The guides explain how the node behaves:
 
 - [Messaging](docs/wiki/Messaging.md): message queues, order, and threading.
-- [Pages and Navigation](docs/wiki/Pages-and-Navigation.md): page addresses, missing files, and external links.
+- [Pages and Navigation](docs/wiki/Pages-and-Navigation.md): page addresses, missing files, mounted folders, and
+  external links.
 - [Debugging](docs/wiki/Debugging.md): console output and the web inspector.
 
 ### What each page gets

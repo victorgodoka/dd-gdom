@@ -39,6 +39,8 @@ read [How It Works](How-It-Works.md).
 | [`SetUiVisible(bool visible)`](#setuivisible) | Shows or hides the web view |
 | [`Navigate(string page)`](#navigate) | Loads another page |
 | [`EvaluateJavaScript(string script)`](#evaluatejavascript) | Runs a script in the page |
+| [`Mount(string urlPrefix, string folder)`](#mount) | Serves one more folder to the page |
+| [`Unmount(string urlPrefix)`](#unmount) | Stops serving a mounted folder |
 
 ### Events
 
@@ -72,7 +74,7 @@ public string ContentRoot { get; set; } = "res://ui";
 ```
 
 The folder that contains your pages, as a `res://` path. The node serves the files in this folder, and in its
-subfolders, at `app://ui/`.
+subfolders, at `app://ui/`. To serve one more folder, such as a folder in `user://`, call [`Mount`](#mount).
 
 If you change it, set `GdomUiContentDir` in your `.csproj` to the same folder. See
 [Installation](Installation.md#use-a-different-content-folder).
@@ -230,6 +232,55 @@ Runs `script` in the current page. It doesn’t return a result, and it doesn’
 ui.EvaluateJavaScript("document.body.classList.add('night')");
 ```
 
+### Mount
+
+```csharp
+public void Mount(string urlPrefix, string folder)
+```
+
+Serves `folder` to the page under `app://ui/<urlPrefix>/`. Use it for files the game creates or downloads while
+it runs, which aren’t in `ContentRoot`.
+
+| Parameter | Value |
+| --- | --- |
+| `urlPrefix` | One path segment, such as `data`. The node ignores a `/` at either end. |
+| `folder` | A `user://` path, a `res://` path, or an absolute path. |
+
+- You can call it before the node enters the tree, and at any time after.
+- A second call with the same prefix replaces the folder.
+- While the prefix is mounted, it hides a folder of the same name in `ContentRoot`.
+- The node reads the file from disk on each request. It never reads a mounted file from the game assembly.
+- A missing file returns a 404, also for a path without an extension. The node doesn’t serve the start page
+  for a path under a mounted prefix.
+- A file that exists and can’t be read returns a 500.
+- The node doesn’t follow a symbolic link or a junction inside the folder. A path through one returns a 404.
+  The folder itself can be a link.
+- The page can only read the folder. A page of another origin, such as a web page in an `<iframe>`, can’t read
+  it.
+
+The method throws `ArgumentException` if `urlPrefix` is empty, has a `/` in the middle, or is `..`, or if
+`folder` is empty.
+
+```csharp
+ui.Mount("data", "user://downloads");
+// app://ui/data/cards.json is now user://downloads/cards.json
+```
+
+See [Pages and Navigation](Pages-and-Navigation.md#mounted-folders).
+
+### Unmount
+
+```csharp
+public bool Unmount(string urlPrefix)
+```
+
+Stops serving the folder mounted under `urlPrefix`. The node then looks the prefix up in `ContentRoot` again.
+Returns `true` if the prefix was mounted, and `false` if it wasn’t.
+
+```csharp
+ui.Unmount("data");
+```
+
 ## Events
 
 Both events are C# events, not Godot signals. Subscribe with `+=` in C#.
@@ -320,7 +371,8 @@ before the node enters the tree and on platforms without a web view. See [Storag
 | Page process crashes | Writes a warning, reloads the page, queues messages until it’s ready |
 | Leaves the tree | Destroys the web view and discards the queued messages |
 
-If you remove the node and add it again, it creates a new web view and loads the start page again.
+If you remove the node and add it again, it creates a new web view and loads the start page again. Mounted
+folders stay mounted.
 
 ## Related pages
 

@@ -120,7 +120,9 @@ In a component framework, subscribe when the component mounts and call the retur
 ## RequestMap
 
 ```ts
-type RequestMap<R> = { [K in keyof R]: { payload: unknown; reply: unknown } };
+type RequestMap<R> = {
+  [K in keyof R]: { payload: unknown; reply: unknown };
+};
 ```
 
 The shape your `Requests` interface must have. You don’t use it directly.

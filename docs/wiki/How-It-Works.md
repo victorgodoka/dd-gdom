@@ -9,7 +9,7 @@ This page explains the model behind gDOM. Read it once, and the rest of the wiki
 | `GdomUi` | A Godot node. It creates the web view, serves your files, and carries messages. | Your scene |
 | Web view | The operating system’s own browser component: WKWebView, WebView2, or WebKitGTK. | Over the game window |
 | Page | Your HTML, CSS, and JavaScript. | A folder in your project, `res://ui` by default |
-| Bridge | A small script the addon injects into each page. It defines `window.godotHost`. | Inside the page |
+| Bridge | A small script the addon injects into each page. It defines `window.godotHost` and `window.gdom`. | Inside the page |
 | `UiRouter` and `GodotBridge` | Optional helpers for typed requests, replies, and events. | Your C# code and your page |
 
 ```mermaid
@@ -73,6 +73,19 @@ The page and the game exchange strings. The node doesn’t read or change the te
 The format is up to you. Most games send JSON. [Messaging](Messaging.md) shows the raw channel, and
 [Typed Messages](Typed-Messages.md) shows the optional router built on top of it.
 
+## The bridge adds storage and gamepad input
+
+The bridge also gives each page two things the web view doesn’t provide the same way on each platform.
+
+| In the page | Does | Guide |
+| --- | --- | --- |
+| `gdom.storage` | Saves values to a file the game owns | [Storage](Storage.md) |
+| `gdom:gamepad` events | Deliver the gamepad input Godot receives | [Gamepad](Gamepad.md) |
+
+Storage calls travel on the message channel, marked with a reserved prefix. The node answers them itself, so
+they don’t reach your `MessageReceived` handlers. A failed call rejects with a `GdomError`. See
+[Errors](Errors.md).
+
 ## The node waits for the page
 
 A page takes time to load, so the node queues work until the page is ready:
@@ -108,3 +121,5 @@ and from the assembly second. [Exporting](Exporting.md) explains what this means
 | Message | One string sent from the page to the game, or from the game to the page |
 | Request | A typed message with an `id`. The game answers it with a reply. |
 | Event | A typed message without an `id`. Nobody answers it. |
+| Storage | The key-value file behind `gdom.storage` and `GdomUi.Storage` |
+| `GdomError` | The error type the addon throws in the page. It has a `code` and a `message`. |

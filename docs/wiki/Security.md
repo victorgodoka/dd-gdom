@@ -16,7 +16,8 @@ does.
 | Links | `http`, `https`, and `mailto` links open in the player’s default application. Other schemes are blocked. |
 | Files | The node serves only files inside the content folder. A path with `..` returns a 404. |
 | Messages | On Windows, the node accepts messages only from `app://` pages. |
-| Errors | The page sees only the text of a `UiError`. Other exceptions become `Internal error.` |
+| Errors | The page sees only the text and the code of a `UiError`. Other exceptions become `Internal error.` |
+| Storage | The page reads and writes only the keys of one file, named by `StoragePath`. It can’t choose a path. |
 | Inspector | Release builds disable the web inspector. |
 
 ## What the addon doesn’t restrict
@@ -24,6 +25,8 @@ does.
 - **Network requests from the page.** The navigation rule doesn’t cover `fetch`, `<img>`, `<script>`, or
   `<link>`. A page can load a resource from a website, as any web page can.
 - **What your handlers do.** The addon delivers each message. Your code decides what a message may do.
+- **What the page stores.** Any script in the page can read, change, and delete each storage key. The addon
+  sets no size limit.
 
 ## Your responsibilities
 
@@ -58,8 +61,14 @@ A script the page loads has the same access to the message channel as your own c
 
 ### Choose your error texts
 
-The text of a `UiError` reaches the page and usually the player. Write it for the player, and keep paths, keys,
-and other internal details out of it.
+The text and the code of a `UiError` reach the page, and the text usually reaches the player. Write the text for
+the player, and keep paths, keys, and other internal details out of both.
+
+### Treat stored values as input
+
+The storage file is plain JSON in the player’s user data folder. The player can read and edit it, and so can any
+script in the page. Don’t store secrets in it, and validate each value the game reads from `GdomUi.Storage`
+before you act on it.
 
 ### Keep secrets out of the page
 

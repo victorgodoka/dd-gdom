@@ -1,0 +1,19 @@
+﻿Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio 2012
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "dd-html-godot-ui", "dd-html-godot-ui.csproj", "{BC5C811B-6B04-4312-A46D-B1812D75F993}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+	Debug|Any CPU = Debug|Any CPU
+	ExportDebug|Any CPU = ExportDebug|Any CPU
+	ExportRelease|Any CPU = ExportRelease|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{BC5C811B-6B04-4312-A46D-B1812D75F993}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{BC5C811B-6B04-4312-A46D-B1812D75F993}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{BC5C811B-6B04-4312-A46D-B1812D75F993}.ExportDebug|Any CPU.ActiveCfg = ExportDebug|Any CPU
+		{BC5C811B-6B04-4312-A46D-B1812D75F993}.ExportDebug|Any CPU.Build.0 = ExportDebug|Any CPU
+		{BC5C811B-6B04-4312-A46D-B1812D75F993}.ExportRelease|Any CPU.ActiveCfg = ExportRelease|Any CPU
+		{BC5C811B-6B04-4312-A46D-B1812D75F993}.ExportRelease|Any CPU.Build.0 = ExportRelease|Any CPU
+	EndGlobalSection
+EndGlobal

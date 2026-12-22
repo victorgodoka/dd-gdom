@@ -1,0 +1,12 @@
+<Project Sdk="Godot.NET.Sdk/4.8.0-beta">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework Condition=" '$(GodotTargetPlatform)' == 'android' ">net10.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <RootNamespace>ddhtmlgodotui</RootNamespace>
+    <Nullable>enable</Nullable>
+    <!-- This repo's only pages are the demo's, so exports embed those. -->
+    <WebUiContentDir>addons/web_ui/demo/www</WebUiContentDir>
+  </PropertyGroup>
+  <Import Project="addons/web_ui/WebUi.props" />
+</Project>

@@ -95,6 +95,7 @@ throw new UiError("Choose a name first.");
 ```
 
 Choose codes that name the reason, in lowercase with underscores. Keep them stable: your page depends on them.
+The message can be empty. The page still receives a `GdomError` with your code.
 
 ## What the page never sees
 

@@ -87,7 +87,8 @@ The self-test logs each step with a `[demo]` prefix.
 4. It navigates to a fragment on the same page.
 5. It tries a blocked URL.
 6. It hides the web view and shows it again.
-7. It quits the game.
+7. It removes the node from the tree, adds it again, and waits for the page.
+8. It quits the game.
 
 Before these steps, the page checks the `app://` address from the inside. It fetches a stylesheet, requests a
 file that doesn’t exist, and requests a path outside the content folder. It also saves, reads, and deletes a
@@ -111,6 +112,7 @@ Along the way, these lines show the main checks:
 | `[demo] page → received: after_navigate` | A message posted during a navigation reached the new page. |
 | `[demo] hidden: visible=False` | `HideUi()` worked. |
 | `[demo] shown: visible=True` | `ShowUi()` worked. |
+| `[demo] re-entered the tree: supported=True` | A second web view started in the same run. |
 
 Three warnings in the output are expected. Two `not found` warnings come from the missing file and from the
 path outside the content folder. `No handler for 'selftest.unknown'` comes from the router error check.

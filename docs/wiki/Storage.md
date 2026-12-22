@@ -65,7 +65,7 @@ error type.
 | `invalid_key` | All | The key is not a string, or it is empty. |
 | `invalid_value` | `set` | The value has no JSON form. |
 | `corrupt_value` | `get` | The stored text is not valid JSON. This happens only if something else edited the file. |
-| `storage_unavailable` | All | The game can’t read or write the file, or the file is damaged. |
+| `storage_unavailable` | All | The game can’t read or write the file, or `get` found a damaged file. |
 | `host_unavailable` | All | The page isn’t running in the game. Only the TypeScript wrapper reports this. |
 
 ```js
@@ -145,6 +145,30 @@ The file is a JSON object. Each value is the JSON text of what you saved:
 ```json
 { "settings": "{\"volume\":0.8,\"language\":\"pt-BR\"}", "demo.pingText": "\"Hello, Godot!\"" }
 ```
+
+## A damaged file
+
+If the file isn’t valid JSON, for example after a hand edit, `get` rejects with `storage_unavailable`. The
+storage repairs itself on the next `set` or `delete`: the game renames the damaged file to
+`gdom_storage.json.damaged` and starts an empty one. The earlier values stay in the `.damaged` file, and the
+storage no longer returns them.
+
+To recover in the page, save a default when a read fails:
+
+```js
+async function loadSettings() {
+  try {
+    return (await gdom.storage.get("settings")) ?? defaults;
+  } catch (error) {
+    if (error.code !== "storage_unavailable") throw error;
+    await gdom.storage.set("settings", defaults);
+    return defaults;
+  }
+}
+```
+
+The game writes each change to a temporary file, flushes it to the disk, and renames it over the real file. A
+crash or a power cut during a save leaves the old file or the new one.
 
 ## Limits
 

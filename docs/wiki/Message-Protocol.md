@@ -95,8 +95,8 @@ The router sends no reply to these messages. It reports each one through its `Di
 1. Give each request a unique `id` string.
 2. Keep the pending requests in a map from `id` to a pair of resolve and reject functions.
 3. Define `window.__godotReceive` and parse each string as JSON.
-4. For a `reply`, find the pending request by `id` and remove it. Reject with `error` and `code` if `error` is
-   set, and resolve with `payload` otherwise.
+4. For a `reply`, find the pending request by `id` and remove it. Reject with `error` and `code` if either is
+   present, and resolve with `payload` otherwise. Don’t test `error` for truth: its text can be empty.
 5. For any other `type`, call the listeners for that event.
 
 ## A minimal client
@@ -129,7 +129,8 @@ window.__godotReceive = (text) => {
   if (message.type === "reply") {
     const waiting = pending.get(message.id);
     pending.delete(message.id);
-    if (message.error) waiting?.reject(new gdom.GdomError(message.code ?? "request_rejected", message.error));
+    if (message.error !== undefined || message.code !== undefined)
+      waiting?.reject(new gdom.GdomError(message.code ?? "request_rejected", message.error ?? ""));
     else waiting?.resolve(message.payload);
     return;
   }
@@ -145,6 +146,11 @@ listeners.set("stats", ({ fps }) => console.log(fps));
 const info = await request("system.info");
 send("game.show");
 ```
+
+## Extra fields
+
+The router ignores fields it doesn’t know in a message from the page. It also ignores a `code` field from the
+page, whatever its type: only replies from the game carry a code.
 
 ## Reserved messages
 

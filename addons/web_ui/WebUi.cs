@@ -1,0 +1,517 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text.Json;
+using Godot;
+using GodotWebUi.MacOS;
+
+namespace GodotWebUi;
+
+/// <summary>
+/// Shows an HTML interface in a native web view laid over the game window and carries raw string messages
+/// between it and the game.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Pages are served from <see cref="ContentRoot"/> under <c>app://ui/</c>, so a built front end can be dropped
+/// into the project as-is. Every page gets <c>window.godotHost.post(text)</c>, which raises
+/// <see cref="MessageReceived"/>; <see cref="Post"/> calls <c>window.__godotReceive(text)</c> in the page.
+/// This node does not interpret the text; <see cref="UiRouter"/> adds optional typed requests, replies and events on top.
+/// Console output is forwarded to Godot's output.
+/// </para>
+/// <para>
+/// Exported games do not contain raw web files, so each file is looked up first under <see cref="ContentRoot"/>
+/// and then as an assembly resource named <c>WebUi:</c> followed by its <c>res://</c> path, which the
+/// project's <c>.csproj</c> embeds from the built front end.
+/// </para>
+/// <para>
+/// The view is native, so it always draws above the game and covers the whole window. Hide it with
+/// <see cref="HideUi"/> while the game itself needs the screen. macOS, Windows and Linux on X11 are supported; on other
+/// platforms <see cref="IsSupported"/> is false and every call is ignored. Only <c>app://</c> pages are shown
+/// in the view; web links open in the system browser.
+/// </para>
+/// </remarks>
+[GlobalClass]
+public partial class WebUi : Node, IUiHost
+{
+	/// <summary>
+	/// The origin pages are served from.
+	/// </summary>
+	public const string Origin = "app://ui/";
+
+	/// <summary>
+	/// The prefix of assembly resource names that hold web files for exported games.
+	/// </summary>
+	public const string EmbeddedResourcePrefix = "WebUi:";
+
+	private const string BridgeResourceName = "WebUi.bridge.js";
+
+	private readonly List<string> _queuedScripts = new();
+	private readonly List<string> _pendingIncoming = new();
+	private Action<string>? _messageReceived;
+	private IWebViewBackend? _backend;
+	private string? _pendingPage;
+	private bool? _visibilityRequest;
+	private bool _hasShownPage;
+	private bool _awaitingNavigation;
+	private bool _documentReady;
+	private bool _unsupported;
+
+	/// <summary>
+	/// Gets or sets the folder pages are served from, such as <c>res://ui</c>.
+	/// </summary>
+	[Export(PropertyHint.Dir)]
+	public string ContentRoot { get; set; } = "res://ui";
+
+	/// <summary>
+	/// Gets or sets the page loaded on start, relative to <see cref="ContentRoot"/>. It is also served for
+	/// unknown paths without an extension, so client-side routers work.
+	/// </summary>
+	[Export]
+	public string StartPage { get; set; } = "index.html";
+
+	/// <summary>
+	/// Gets or sets whether the view appears as soon as the start page has loaded, unless
+	/// <see cref="ShowUi"/> or <see cref="HideUi"/> said otherwise.
+	/// </summary>
+	[Export]
+	public bool ShowOnReady { get; set; } = true;
+
+	/// <summary>
+	/// Gets or sets whether transparent parts of the page show the game behind it. Read when the node enters the tree.
+	/// </summary>
+	[Export]
+	public bool TransparentBackground { get; set; }
+
+	/// <summary>
+	/// Gets or sets whether the web inspector is available (right click, Inspect Element). Always off in release builds.
+	/// </summary>
+	[Export]
+	public bool DeveloperTools { get; set; } = true;
+
+	/// <summary>
+	/// Raised on the main thread with the text of each <c>window.godotHost.post</c> call. Messages that arrive
+	/// before the first handler is added are kept and delivered to it.
+	/// </summary>
+	public event Action<string>? MessageReceived
+	{
+		add
+		{
+			_messageReceived += value;
+			if (_pendingIncoming.Count > 0)
+				Callable.From(FlushIncoming).CallDeferred();
+		}
+		remove => _messageReceived -= value;
+	}
+
+	/// <summary>
+	/// Raised on the main thread each time a page has loaded and its bridge is ready.
+	/// </summary>
+	public event Action? PageReady;
+
+	/// <summary>
+	/// Gets whether a native web view is available on this platform.
+	/// </summary>
+	public bool IsSupported => _backend is not null;
+
+	/// <summary>
+	/// Gets whether the current page has loaded and can receive messages right away.
+	/// </summary>
+	public bool IsPageReady { get; private set; }
+
+	/// <summary>
+	/// Gets whether the view is currently shown.
+	/// </summary>
+	public bool IsUiVisible { get; private set; }
+
+	/// <summary>
+	/// Creates the native view and loads the start page, each time the node enters the tree.
+	/// </summary>
+	public override void _EnterTree()
+	{
+		if (_backend is not null)
+			return;
+		_backend = CreateBackend();
+		if (_backend is null)
+		{
+			// Nothing will ever read the queue, so it must not grow.
+			_unsupported = true;
+			_queuedScripts.Clear();
+			return;
+		}
+
+		var backend = _backend;
+		backend.MessageReceived += text => Defer(backend, () => DeliverIncoming(text));
+		backend.ConsoleReceived += json => Defer(backend, () => HandleConsole(json));
+		backend.PageReady += () => Defer(backend, OnPageReady);
+		backend.NavigationStarted += () => Defer(backend, OnNavigationStarted);
+		backend.NavigationCommitted += () => Defer(backend, () => _documentReady = false);
+		backend.NavigationFailed += () => Defer(backend, OnNavigationFailed);
+		backend.ContentProcessTerminated += () => Defer(backend, OnContentProcessTerminated);
+
+		GetWindow().SizeChanged += OnWindowSizeChanged;
+		OnWindowSizeChanged();
+
+		var page = _pendingPage ?? StartPage;
+		_pendingPage = null;
+		Navigate(page);
+	}
+
+	/// <summary>
+	/// Destroys the native view and drops messages queued for its page.
+	/// </summary>
+	public override void _ExitTree()
+	{
+		if (_backend is not null)
+			GetWindow().SizeChanged -= OnWindowSizeChanged;
+		_backend?.Dispose();
+		_backend = null;
+		_unsupported = false;
+		_queuedScripts.Clear();
+		IsPageReady = false;
+		IsUiVisible = false;
+		_hasShownPage = false;
+		_awaitingNavigation = false;
+		_documentReady = false;
+	}
+
+	/// <summary>
+	/// Shows the view above the game and gives it keyboard focus, as soon as a page has loaded.
+	/// </summary>
+	public void ShowUi() => SetUiVisible(true);
+
+	/// <summary>
+	/// Hides the view and returns keyboard focus to the game. The page keeps running in the background.
+	/// </summary>
+	public void HideUi() => SetUiVisible(false);
+
+	/// <inheritdoc />
+	void IUiHost.SetVisible(bool visible) => SetUiVisible(visible);
+
+	/// <summary>
+	/// Shows or hides the view. Showing waits until the first page has loaded, so the game is never covered
+	/// by an empty view; the request is kept if the node has not entered the tree yet.
+	/// </summary>
+	/// <param name="visible"><see langword="true"/> to show it above the game with keyboard focus.</param>
+	public void SetUiVisible(bool visible)
+	{
+		_visibilityRequest = visible;
+		ApplyVisibility();
+	}
+
+	/// <summary>
+	/// Loads another page from <see cref="ContentRoot"/>. Messages still queued for the previous page are dropped.
+	/// </summary>
+	/// <param name="page">A path relative to the content root; may include a query string or fragment.</param>
+	public void Navigate(string page)
+	{
+		if (_backend is null)
+		{
+			_pendingPage = page;
+			return;
+		}
+
+		var url = Origin + page.TrimStart('/');
+		if (IsSameDocument(url, _backend.CurrentUrl))
+		{
+			_backend.Load(url);
+			return;
+		}
+
+		_queuedScripts.Clear();
+		IsPageReady = false;
+		_awaitingNavigation = true;
+		_backend.Load(url);
+	}
+
+	/// <summary>
+	/// Delivers text to the page's <c>window.__godotReceive</c>. Messages posted before the page is ready,
+	/// including before the node enters the tree, are queued and delivered in order once it is; without a web view
+	/// they are dropped.
+	/// </summary>
+	/// <param name="text">The message, usually serialized JSON.</param>
+	public void Post(string text)
+	{
+		if (_unsupported)
+			return;
+		var script = $"window.__godotReceive ? window.__godotReceive({JsonSerializer.Serialize(text)}) : console.warn('WebUi: the page has no window.__godotReceive; a message was dropped.');";
+		if (_backend is not null && IsPageReady)
+			_backend.EvaluateJavaScript(script);
+		else
+			_queuedScripts.Add(script);
+	}
+
+	/// <summary>
+	/// Runs JavaScript in the current page without waiting for a result.
+	/// </summary>
+	/// <param name="script">The script source.</param>
+	public void EvaluateJavaScript(string script) => _backend?.EvaluateJavaScript(script);
+
+	/// <summary>
+	/// Creates the native backend for the current platform.
+	/// </summary>
+	/// <returns>The backend, or <see langword="null"/> when the platform is unsupported or creation failed.</returns>
+	private IWebViewBackend? CreateBackend()
+	{
+		var linux = OperatingSystem.IsLinux() && DisplayServer.GetName() == "X11";
+		var windows = false;
+#if GODOT_WINDOWS
+		windows = OperatingSystem.IsWindows();
+#endif
+		// A headless run has no window to attach to, and expects none.
+		if (DisplayServer.GetName() == "headless")
+			return null;
+		if (!OperatingSystem.IsMacOS() && !windows && !linux)
+		{
+			GD.PushWarning($"WebUi: native web views are not supported on {OS.GetName()} ({DisplayServer.GetName()}).");
+			return null;
+		}
+		// On Windows the view works inside the editor's embedded game window.
+		if (Engine.IsEmbeddedInEditor() && !windows)
+			GD.PushWarning("WebUi: the game is embedded in the editor, where the native web view may not appear or get input. Turn off 'Embed Game on Next Play' in the Game dock to use it.");
+
+		try
+		{
+			var options = new WebViewBackendOptions(
+				DisplayServer.WindowGetNativeHandle(DisplayServer.HandleType.WindowHandle, GetWindow().GetWindowId()),
+				LoadBridgeScript(),
+				ResolveContent,
+				TransparentBackground,
+				DeveloperTools && OS.IsDebugBuild());
+			if (OperatingSystem.IsMacOS())
+				return new MacWebViewBackend(options);
+#if GODOT_WINDOWS
+			if (OperatingSystem.IsWindows())
+				return new Windows.WindowsWebViewBackend(options);
+#endif
+			if (OperatingSystem.IsLinux())
+				return new Linux.LinuxWebViewBackend(options);
+		}
+		catch (Exception exception)
+		{
+			GD.PushError($"WebUi: could not create the web view: {exception.Message}");
+		}
+		return null;
+	}
+
+	/// <summary>
+	/// Keeps the view as large as the window.
+	/// </summary>
+	private void OnWindowSizeChanged()
+	{
+		var size = GetWindow().Size;
+		_backend?.Resize(size.X, size.Y);
+	}
+
+	/// <summary>
+	/// Runs a backend event on the main thread, in arrival order, unless the node or that backend is gone.
+	/// </summary>
+	/// <param name="backend">The backend that raised the event.</param>
+	/// <param name="action">The handler.</param>
+	private void Defer(IWebViewBackend backend, Action action) =>
+		Callable.From(() =>
+		{
+			if (IsInstanceValid(this) && ReferenceEquals(_backend, backend))
+				action();
+		}).CallDeferred();
+
+	/// <summary>
+	/// Shows the view when requested and a page has been shown, or hides it.
+	/// </summary>
+	private void ApplyVisibility()
+	{
+		var visible = _backend is not null && _hasShownPage && (_visibilityRequest ?? ShowOnReady);
+		if (_backend is null || visible == IsUiVisible)
+			return;
+		_backend.SetVisible(visible);
+		IsUiVisible = visible;
+	}
+
+	/// <summary>
+	/// Passes a page message to the handlers, or keeps it until one is added.
+	/// </summary>
+	/// <param name="text">The message text.</param>
+	private void DeliverIncoming(string text)
+	{
+		if (_messageReceived is null)
+			_pendingIncoming.Add(text);
+		else
+			_messageReceived(text);
+	}
+
+	/// <summary>
+	/// Delivers page messages kept while nobody was listening.
+	/// </summary>
+	private void FlushIncoming()
+	{
+		if (_messageReceived is null || _pendingIncoming.Count == 0)
+			return;
+		var pending = _pendingIncoming.ToArray();
+		_pendingIncoming.Clear();
+		foreach (var text in pending)
+			_messageReceived?.Invoke(text);
+	}
+
+	/// <summary>
+	/// Marks the page ready, flushes queued messages, applies the visibility request and raises
+	/// <see cref="PageReady"/>. A ready signal from the page being replaced by <see cref="Navigate"/> is ignored.
+	/// </summary>
+	private void OnPageReady()
+	{
+		_documentReady = true;
+		if (_backend is null || _awaitingNavigation)
+			return;
+		IsPageReady = true;
+		_hasShownPage = true;
+		foreach (var script in _queuedScripts)
+			_backend.EvaluateJavaScript(script);
+		_queuedScripts.Clear();
+		ApplyVisibility();
+		PageReady?.Invoke();
+	}
+
+	/// <summary>
+	/// Queues messages from now on, because a new document is loading, whoever started the navigation.
+	/// </summary>
+	private void OnNavigationStarted()
+	{
+		_awaitingNavigation = false;
+		IsPageReady = false;
+	}
+
+	/// <summary>
+	/// Returns to the previous document when a navigation fails before replacing it.
+	/// </summary>
+	private void OnNavigationFailed()
+	{
+		_awaitingNavigation = false;
+		if (_documentReady)
+			OnPageReady();
+	}
+
+	/// <summary>
+	/// Reloads the page after its process died, queuing messages until it is back.
+	/// </summary>
+	private void OnContentProcessTerminated()
+	{
+		GD.PushWarning("WebUi: the page's process stopped; reloading it.");
+		IsPageReady = false;
+		_documentReady = false;
+		_backend?.Reload();
+	}
+
+	/// <summary>
+	/// Prints a forwarded console entry to Godot's output.
+	/// </summary>
+	/// <param name="json">The raw entry with <c>level</c> and <c>message</c>.</param>
+	private static void HandleConsole(string json)
+	{
+		try
+		{
+			using var document = JsonDocument.Parse(json);
+			var level = document.RootElement.GetProperty("level").GetString();
+			var text = $"[web] {document.RootElement.GetProperty("message").GetString()}";
+			switch (level)
+			{
+				case "error":
+					GD.PushError(text);
+					break;
+				case "warn":
+					GD.PushWarning(text);
+					break;
+				default:
+					GD.Print(text);
+					break;
+			}
+		}
+		catch (Exception exception) when (exception is JsonException or KeyNotFoundException or InvalidOperationException)
+		{
+			GD.Print($"[web] {json}");
+		}
+	}
+
+	/// <summary>
+	/// Maps the path of an <c>app://ui/</c> URL to a file under <see cref="ContentRoot"/>.
+	/// </summary>
+	/// <param name="urlPath">The decoded URL path, starting with <c>/</c>.</param>
+	/// <returns>The file, or a 404 response.</returns>
+	private WebContent ResolveContent(string urlPath)
+	{
+		var relative = urlPath.Replace('\\', '/').TrimStart('/');
+		var startFile = StartPage.Split('?', '#')[0].TrimStart('/');
+		if (relative.Length == 0)
+			relative = startFile;
+		if (relative.Split('/').Any(segment => segment == ".."))
+			return NotFound(urlPath);
+
+		return TryRead(relative)
+			?? (Path.HasExtension(relative) ? null : TryRead(startFile))
+			?? NotFound(urlPath);
+	}
+
+	/// <summary>
+	/// Reads a file under <see cref="ContentRoot"/> from the project, or from the assembly in exported games.
+	/// </summary>
+	/// <param name="relative">The path relative to the content root.</param>
+	/// <returns>The file, or <see langword="null"/> when it is missing or outside the content root.</returns>
+	private WebContent? TryRead(string relative)
+	{
+		var root = ContentRoot.SimplifyPath();
+		var rootPrefix = root.EndsWith('/') ? root : root + "/";
+		var path = root.PathJoin(relative).SimplifyPath();
+		if (!path.StartsWith(rootPrefix, StringComparison.Ordinal))
+			return null;
+
+		if (Godot.FileAccess.FileExists(path))
+			return new WebContent(200, MimeTypes.For(path), Godot.FileAccess.GetFileAsBytes(path));
+
+		using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(EmbeddedResourcePrefix + path);
+		if (stream is null)
+			return null;
+		using var buffer = new MemoryStream();
+		stream.CopyTo(buffer);
+		return new WebContent(200, MimeTypes.For(path), buffer.ToArray());
+	}
+
+	/// <summary>
+	/// Builds a 404 response and reports the missing file.
+	/// </summary>
+	/// <param name="urlPath">The requested path.</param>
+	/// <returns>The response.</returns>
+	private WebContent NotFound(string urlPath)
+	{
+		GD.PushWarning($"WebUi: {urlPath} not found in {ContentRoot}.");
+		return new WebContent(404, "text/plain; charset=utf-8", System.Text.Encoding.UTF8.GetBytes($"Not found: {urlPath}"));
+	}
+
+	/// <summary>
+	/// Checks whether loading a URL only changes the fragment of the current document.
+	/// </summary>
+	/// <param name="url">The URL to load.</param>
+	/// <param name="currentUrl">The URL of the current document.</param>
+	/// <returns><see langword="true"/> when both match up to a fragment that <paramref name="url"/> has.</returns>
+	private static bool IsSameDocument(string url, string currentUrl)
+	{
+		var hash = url.IndexOf('#');
+		if (hash < 0 || currentUrl.Length == 0)
+			return false;
+		var currentHash = currentUrl.IndexOf('#');
+		var currentBase = currentHash < 0 ? currentUrl : currentUrl[..currentHash];
+		return string.Equals(url[..hash], currentBase, StringComparison.Ordinal);
+	}
+
+	/// <summary>
+	/// Reads the bridge script embedded in the assembly.
+	/// </summary>
+	/// <returns>The script source.</returns>
+	/// <exception cref="InvalidOperationException">The script is not embedded.</exception>
+	private static string LoadBridgeScript()
+	{
+		using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(BridgeResourceName)
+			?? throw new InvalidOperationException($"Embedded resource '{BridgeResourceName}' is missing.");
+		using var reader = new StreamReader(stream);
+		return reader.ReadToEnd();
+	}
+}

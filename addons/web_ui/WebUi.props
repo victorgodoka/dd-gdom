@@ -1,0 +1,32 @@
+<Project>
+
+  <!--
+    Import from the game's .csproj:  <Import Project="addons/web_ui/WebUi.props" />
+    Set WebUiContentDir before the import when the built front end is not in ui/.
+  -->
+  <PropertyGroup>
+    <WebUiContentDir Condition="'$(WebUiContentDir)' == ''">ui</WebUiContentDir>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The addon's own tests are a separate project. -->
+    <Compile Remove="$(MSBuildThisFileDirectory)tests/**" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)bridge.js" LogicalName="WebUi.bridge.js" />
+    <!-- Exported games do not contain raw web files, so WebUi reads them from the assembly. -->
+    <EmbeddedResource Include="$(WebUiContentDir)/**/*" Exclude="$(WebUiContentDir)/.gdignore"
+                      LogicalName="WebUi:res://$(WebUiContentDir)/$([System.String]::Copy('%(RecursiveDir)').Replace('\', '/'))%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <!--
+    The Windows backend; GodotTargetPlatform also covers exports made from another system. The package's own
+    build files would add its WinForms and WPF assemblies too, so only what is used is referenced here.
+  -->
+  <ItemGroup Condition="'$(GodotTargetPlatform)' == 'windows'">
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" ExcludeAssets="all" GeneratePathProperty="true" />
+    <Reference Include="$(PkgMicrosoft_Web_WebView2)\lib_manual\netcoreapp3.0\Microsoft.Web.WebView2.Core.dll" />
+    <Content Include="$(PkgMicrosoft_Web_WebView2)\runtimes\win-x64\native\WebView2Loader.dll" Link="runtimes\win-x64\native\WebView2Loader.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <Content Include="$(PkgMicrosoft_Web_WebView2)\runtimes\win-arm64\native\WebView2Loader.dll" Link="runtimes\win-arm64\native\WebView2Loader.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+
+</Project>

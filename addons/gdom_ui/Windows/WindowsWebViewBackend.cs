@@ -28,6 +28,7 @@ internal sealed partial class WindowsWebViewBackend : IWebViewBackend
 
 	private readonly WebViewBackendOptions _options;
 	private readonly string? _runtimeFolder;
+	private static bool _loaderFolderSet;
 	private CoreWebView2Environment? _environment;
 	private CoreWebView2Controller? _controller;
 	private string? _pendingUrl;
@@ -61,7 +62,9 @@ internal sealed partial class WindowsWebViewBackend : IWebViewBackend
 	/// </summary>
 	/// <remarks>
 	/// The check is done here, before the asynchronous creation, so a missing runtime fails at once and the node
-	/// reports the platform as unsupported instead of waiting for a page that will never load.
+	/// reports the platform as unsupported instead of waiting for a page that will never load. The loader folder
+	/// is set once for the process: WebView2 refuses the call after the loader library is in memory, which would
+	/// fail every node created after the first.
 	/// </remarks>
 	/// <param name="options">The window handle, bridge script and content resolver.</param>
 	/// <exception cref="InvalidOperationException">The loader library or the WebView2 Runtime is missing.</exception>
@@ -74,7 +77,11 @@ internal sealed partial class WindowsWebViewBackend : IWebViewBackend
 		var loaderFolder = Path.Combine(string.IsNullOrEmpty(assemblyFolder) ? AppContext.BaseDirectory : assemblyFolder, "runtimes", $"win-{architecture}", "native");
 		if (!File.Exists(Path.Combine(loaderFolder, "WebView2Loader.dll")))
 			throw new InvalidOperationException($"WebView2Loader.dll is missing from {loaderFolder}. Rebuild the C# project and export again.");
-		CoreWebView2Environment.SetLoaderDllFolderPath(loaderFolder);
+		if (!_loaderFolderSet)
+		{
+			CoreWebView2Environment.SetLoaderDllFolderPath(loaderFolder);
+			_loaderFolderSet = true;
+		}
 
 		var fixedRuntime = Path.Combine(Path.GetDirectoryName(OS.GetExecutablePath()) ?? string.Empty, FixedRuntimeFolderName);
 		_runtimeFolder = Directory.Exists(fixedRuntime) ? fixedRuntime : null;

@@ -145,7 +145,8 @@ public partial class GdomUiDemo : Control
     }
 
     /// <summary>
-    /// Hides and shows the view again, reports the states and quits.
+    /// Hides and shows the view again, takes the node out of the tree and puts it back, reports the states and
+    /// quits.
     /// </summary>
     private async void FinishSelfTest()
     {
@@ -155,6 +156,16 @@ public partial class GdomUiDemo : Control
         _webUi.ShowUi();
         Log($"shown: visible={_webUi.IsUiVisible}");
         await ToSignal(GetTree().CreateTimer(0.5), SceneTreeTimer.SignalName.Timeout);
+
+        var parent = _webUi.GetParent();
+        parent.RemoveChild(_webUi);
+        _webUi.StartPage = "index.html?phase=3";
+        var ready = new System.Threading.Tasks.TaskCompletionSource();
+        _webUi.PageReady += ready.SetResult;
+        parent.AddChild(_webUi);
+        Log($"re-entered the tree: supported={_webUi.IsSupported}");
+        if (_webUi.IsSupported)
+            await ready.Task;
         Log("selftest done");
         GetTree().Quit();
     }

@@ -71,6 +71,12 @@ No. The web view displays only your own pages. Web links open in the player’s 
 
 The addon doesn’t block it. Read [Security](Security.md) before you load remote content.
 
+### Can the page read files the game creates or downloads?
+
+Yes. Call `Mount("data", "user://downloads")`, and the page reads `user://downloads/cards.json` as
+`app://ui/data/cards.json` with `fetch`, `<img>`, and the like. See
+[Pages and Navigation](Pages-and-Navigation.md#mounted-folders).
+
 ### Does `localStorage` work?
 
 The web view provides the usual browser storage APIs, but whether the data persists between runs depends on

@@ -61,6 +61,10 @@ Relative links, absolute paths such as `/css/menu.css`, `fetch`, images, fonts, 
 on a web server. No web server runs: the node answers each request from the project folder, or from the game
 assembly in an exported game. [Pages and Navigation](Pages-and-Navigation.md) has the details.
 
+Files the game creates or downloads while it runs aren’t in `ContentRoot`. `Mount("data", "user://downloads")`
+serves such a folder at `app://ui/data/`, so the page reads those files the same way. See
+[Mounted folders](Pages-and-Navigation.md#mounted-folders).
+
 ## The message channel carries strings
 
 The page and the game exchange strings. The node doesn’t read or change the text.
@@ -118,6 +122,7 @@ and from the assembly second. [Exporting](Exporting.md) explains what this means
 | Game | Your C# code that runs in Godot |
 | Content folder | The folder that holds your pages. The `ContentRoot` property points to it. |
 | Start page | The first page the node loads. The `StartPage` property names it. |
+| Mounted folder | One more folder the node serves under a prefix of `app://ui/`, set with `Mount` |
 | Message | One string sent from the page to the game, or from the game to the page |
 | Request | A typed message with an `id`. The game answers it with a reply. |
 | Event | A typed message without an `id`. Nobody answers it. |

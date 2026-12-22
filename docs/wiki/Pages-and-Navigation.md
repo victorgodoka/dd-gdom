@@ -1,11 +1,11 @@
 # Pages and Navigation
 
-This page covers where your files go, how the page addresses them, how to move between pages, and what happens
-to links.
+This page covers where your files go, how the page addresses them, how to serve files the game creates, how
+to move between pages, and what happens to links.
 
 ## The content folder
 
-The node serves one folder, set by the `ContentRoot` property. The default is `res://ui`.
+The node serves your pages from one folder, set by the `ContentRoot` property. The default is `res://ui`.
 
 ```
 res://ui/
@@ -22,7 +22,8 @@ res://ui/
 
 The empty `.gdignore` file keeps Godot from importing the web files as game assets.
 
-The node serves files only from this folder. A request for a path outside it returns a 404.
+The node serves files only from this folder and from the folders you mount. A request for a path outside them
+returns a 404. See [Mounted folders](#mounted-folders).
 
 ## Addresses
 
@@ -158,7 +159,72 @@ When a file is missing, the node returns a 404 response and writes a warning to 
 GdomUi: /img/missing.png not found in res://ui.
 ```
 
+For a path under a mounted prefix, the warning names the mounted folder.
+
 Watch the output while you develop. A broken image or a missing script shows up there.
+
+## Mounted folders
+
+The content folder holds the files you ship. A mounted folder holds files the game creates or downloads while
+it runs, such as save thumbnails, downloaded data, or mods. `Mount` serves such a folder under a prefix of
+`app://ui/`:
+
+```csharp
+ui.Mount("data", "user://downloads");
+```
+
+| File on disk | Address in the page |
+| --- | --- |
+| `user://downloads/cards.json` | `app://ui/data/cards.json` |
+| `user://downloads/art/cover.png` | `app://ui/data/art/cover.png` |
+
+The page reads the files as it reads its own:
+
+```js
+const cards = await fetch("/data/cards.json").then((response) => response.json());
+```
+
+```html
+<img src="/data/art/cover.png" alt="">
+```
+
+The folder can be a `user://` path, a `res://` path, or an absolute path. The prefix is one path segment:
+`data` works, and `data/cards` throws `ArgumentException`. You can call `Mount` before the node enters the tree,
+and at any time after. `Unmount("data")` stops serving the folder.
+
+### Send a notice, not the file
+
+`Post` delivers a message as a string inside a script, which is slow for a large or binary file. Write the file
+to a mounted folder instead, and post a short message that tells the page to fetch it:
+
+```csharp
+ui.Post(JsonSerializer.Serialize(new { type = "cards.changed" }));
+```
+
+The node reads the file from disk on each request, so the page gets the current version without a reload.
+
+A request that arrives while the game writes a file gets what is on disk at that moment. Write to a temporary
+file and rename it over the final one, then post the notice.
+
+### How a mounted folder differs from the content folder
+
+| | Content folder | Mounted folder |
+| --- | --- | --- |
+| Source | The project folder, then the game assembly | The disk only |
+| Missing path without an extension | Serves the start page | Returns a 404 |
+| Symbolic links and junctions | Followed | Not followed: returns a 404 |
+| Pages of other origins | Can read the files on macOS and Windows | Can’t read the files |
+
+- A mounted prefix hides a folder of the same name in the content folder for as long as it is mounted.
+- Calling `Mount` again with the same prefix replaces the folder. One call can switch a save slot or a
+  language.
+- The node reads the whole file into memory for each request and doesn’t answer range requests. Keep mounted
+  files small. A long audio or video file may not seek.
+- The folder itself can be a symbolic link. Only links inside it are refused.
+- A file that exists and can’t be read returns a 500, and the node writes the reason to the Godot output.
+
+Any script in the page can read each file in a mounted folder. Mount the one folder the page needs, not all of
+`user://`. See [Security](Security.md#mount-only-what-the-page-needs).
 
 ## External links
 

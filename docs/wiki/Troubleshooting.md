@@ -140,6 +140,20 @@ The output names the path and the content folder: `GdomUi: /js/menu.js not found
 - Check that the file is inside the content folder.
 - Check the spelling and the case of the name.
 - A path that starts with `/` starts at the content folder, not at the project root.
+- Under a mounted prefix, the output names the mounted folder. The node looks only there: it doesn’t fall back
+  to the content folder or to the start page, and it doesn’t follow a symbolic link inside the folder. See
+  [Pages and Navigation](Pages-and-Navigation.md#mounted-folders).
+
+### A file in a mounted folder returns a 500
+
+The file exists, and the node couldn’t read it. The output gives the reason:
+`GdomUi: could not read user://downloads/cards.json: FileCantOpen.` Check the file’s permissions, and check
+that no other program holds it open.
+
+### A file in a mounted folder arrives empty or cut short
+
+The page fetched the file while the game was writing it. Write to a temporary file, rename it over the final
+one, and tell the page after that.
 
 ### My changes don’t appear
 

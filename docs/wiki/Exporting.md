@@ -52,6 +52,10 @@ If they differ, the editor works and the exported game returns a 404 for each fi
 The build embeds each file in the folder and its subfolders, except `.gdignore`. Keep source files, notes, and
 unused assets out of the content folder, or they ship in your game.
 
+The build doesn’t embed [mounted folders](Pages-and-Navigation.md#mounted-folders). The node reads them from
+disk only. In an exported game, a `res://` folder holds only the files the Godot export packed, so mount a
+`user://` folder or an absolute path for files the game creates at run time.
+
 ## Release builds
 
 - Release builds disable the web inspector, whatever the value of `DeveloperTools`.

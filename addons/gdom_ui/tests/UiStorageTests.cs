@@ -109,6 +109,60 @@ public sealed class UiStorageTests : IDisposable
 	}
 
 	/// <summary>
+	/// A write replaces a damaged file, keeps a copy of it, and the storage works again.
+	/// </summary>
+	[Fact]
+	public void WriteRecoversFromADamagedFile()
+	{
+		Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+		File.WriteAllText(FilePath, "{not json");
+		var storage = new UiStorage(FilePath);
+		Assert.Throws<UiError>(() => storage.GetJson("a"));
+
+		storage.Set("a", 1);
+
+		Assert.Equal(1, new UiStorage(FilePath).Get<int>("a"));
+		Assert.Equal("{not json", File.ReadAllText(FilePath + ".damaged"));
+	}
+
+	/// <summary>
+	/// A value that refers to itself is refused with a structured error.
+	/// </summary>
+	[Fact]
+	public void CyclicValueIsInvalid()
+	{
+		var node = new Node();
+		node.Next = node;
+
+		Assert.Equal(UiStorage.InvalidValue, Assert.Throws<UiError>(() => new UiStorage(FilePath).Set("node", node)).Code);
+	}
+
+	/// <summary>
+	/// A value that refers to other values of its type.
+	/// </summary>
+	private sealed class Node
+	{
+		/// <summary>
+		/// Gets or sets the next value.
+		/// </summary>
+		public Node? Next { get; set; }
+	}
+
+	/// <summary>
+	/// A write that fails is reported as a structured error and leaves nothing in memory.
+	/// </summary>
+	[Theory]
+	[InlineData("")]
+	[InlineData("\0bad")]
+	public void FailedWriteKeepsNothing(string path)
+	{
+		var storage = new UiStorage(path);
+
+		Assert.Equal(UiStorage.Unavailable, Assert.Throws<UiError>(() => storage.Set("a", 1)).Code);
+		Assert.Empty(storage.Keys);
+	}
+
+	/// <summary>
 	/// The page's set, get and delete calls work and are answered with the call's id.
 	/// </summary>
 	[Fact]

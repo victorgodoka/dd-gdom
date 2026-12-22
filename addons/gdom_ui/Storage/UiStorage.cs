@@ -11,7 +11,8 @@ namespace Gdom;
 /// </summary>
 /// <remarks>
 /// Every value is stored as JSON text. The whole file is read once and rewritten on each change, which suits
-/// settings and save slots, not large or fast-changing data. Failures are thrown as <see cref="UiError"/> with
+/// settings and save slots, not large or fast-changing data. A damaged file stops reads; the next write sets it
+/// aside with a <c>.damaged</c> ending and starts again. Failures are thrown as <see cref="UiError"/> with
 /// one of the codes declared here, so the page receives them as structured errors.
 /// </remarks>
 /// <param name="filePath">The absolute path of the JSON file. It is created on the first write.</param>
@@ -86,7 +87,7 @@ public sealed class UiStorage(string filePath)
         {
             json = JsonSerializer.Serialize(value, UiRouter.Json);
         }
-        catch (NotSupportedException)
+        catch (Exception exception) when (exception is JsonException or NotSupportedException)
         {
             throw new UiError($"The value for '{key}' cannot be converted to JSON.", InvalidValue);
         }
@@ -116,9 +117,7 @@ public sealed class UiStorage(string filePath)
         CheckKey(key);
         if (json is null)
             throw new UiError($"The value for '{key}' is missing.", InvalidValue);
-        var values = Load();
-        values[key] = json;
-        Save(values);
+        Save(new Dictionary<string, string>(Load(recover: true)) { [key] = json });
     }
 
     /// <summary>
@@ -130,7 +129,7 @@ public sealed class UiStorage(string filePath)
     public bool Delete(string key)
     {
         CheckKey(key);
-        var values = Load();
+        var values = new Dictionary<string, string>(Load(recover: true));
         if (!values.Remove(key))
             return false;
         Save(values);
@@ -151,51 +150,76 @@ public sealed class UiStorage(string filePath)
     /// <summary>
     /// Gets the values, reading the file the first time.
     /// </summary>
+    /// <remarks>
+    /// A file that is not valid JSON stops every read. A write must still be possible, or the storage would stay
+    /// broken until someone deleted the file by hand, so with <paramref name="recover"/> the damaged file is
+    /// renamed to end in <c>.damaged</c> and the storage starts empty.
+    /// </remarks>
+    /// <param name="recover">Whether to set a damaged file aside instead of failing.</param>
     /// <returns>The values by key.</returns>
-    /// <exception cref="UiError">The file exists but cannot be read or is not valid JSON.</exception>
-    private Dictionary<string, string> Load()
+    /// <exception cref="UiError">The file exists but cannot be read, or is damaged and was not set aside.</exception>
+    private Dictionary<string, string> Load(bool recover = false)
     {
         if (_values is not null)
             return _values;
         try
         {
-            _values = File.Exists(FilePath)
+            return _values = File.Exists(FilePath)
                 ? JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(FilePath)) ?? new()
                 : new();
-            return _values;
+        }
+        catch (JsonException) when (recover)
+        {
+            try
+            {
+                File.Move(FilePath, FilePath + ".damaged", overwrite: true);
+            }
+            catch (Exception)
+            {
+                throw new UiError("The storage file is damaged and cannot be replaced.", Unavailable);
+            }
+            return _values = new();
         }
         catch (JsonException)
         {
             throw new UiError("The storage file is damaged.", Unavailable);
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        catch (Exception)
         {
             throw new UiError("The storage file cannot be read.", Unavailable);
         }
     }
 
     /// <summary>
-    /// Writes every value to the file, through a temporary file so a crash cannot leave it half written.
+    /// Writes every value to the file, then keeps them as the values in memory.
     /// </summary>
     /// <remarks>
-    /// When the write fails, the values in memory are dropped, so the next call reads what is really on disk.
+    /// The data goes to a temporary file that is flushed to the disk and then renamed over the real file, so a
+    /// crash or a power cut leaves either the old file or the new one. The values in memory change only after the
+    /// write succeeds, so they always match the file.
     /// </remarks>
     /// <param name="values">The values by key.</param>
     /// <exception cref="UiError">The file cannot be written.</exception>
     private void Save(Dictionary<string, string> values)
     {
+        if (string.IsNullOrWhiteSpace(FilePath))
+            throw new UiError("The storage has no file path.", Unavailable);
         try
         {
             if (Path.GetDirectoryName(FilePath) is { Length: > 0 } folder)
                 Directory.CreateDirectory(folder);
             var temporary = FilePath + ".tmp";
-            File.WriteAllText(temporary, JsonSerializer.Serialize(values));
+            using (var stream = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                JsonSerializer.Serialize(stream, values);
+                stream.Flush(flushToDisk: true);
+            }
             File.Move(temporary, FilePath, overwrite: true);
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        catch (Exception)
         {
-            _values = null;
             throw new UiError("The storage file cannot be written.", Unavailable);
         }
+        _values = values;
     }
 }

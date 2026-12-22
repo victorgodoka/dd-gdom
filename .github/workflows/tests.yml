@@ -18,5 +18,30 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      # The router does not use Godot, so these run with only the .NET SDK.
+      # The router and the storage do not use Godot, so these run with only the .NET SDK.
       - run: dotnet test addons/gdom_ui/tests
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - run: npm ci
+
+      - run: npm run typecheck
+
+      - run: npm run build
+
+      # bridge.js and the demo's app.js are generated from TypeScript and committed, so the release zip works
+      # without Node. This fails when someone edited the sources and forgot to rebuild.
+      - name: Check that the generated JavaScript is up to date
+        run: git diff --exit-code -- ../addons/gdom_ui/bridge.js ../addons/gdom_ui/demo/www/app.js

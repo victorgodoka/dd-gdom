@@ -1,0 +1,18 @@
+{
+  "name": "gdom-web",
+  "private": true,
+  "type": "module",
+  "description": "Builds the TypeScript sources of the gDOM addon: the injected bridge, the demo page, and the API docs.",
+  "scripts": {
+    "build": "npm run build:host && npm run build:demo",
+    "build:host": "esbuild ../addons/gdom_ui/client/host.ts --bundle --format=iife --target=es2020 --banner:js=\"// Generated from client/host.ts. Edit that file, then run: npm run build (in web/).\" --outfile=../addons/gdom_ui/bridge.js",
+    "build:demo": "esbuild ../addons/gdom_ui/demo/src/app.ts --bundle --format=esm --target=es2022 --banner:js=\"// Generated from demo/src/app.ts. Edit that file, then run: npm run build (in web/).\" --outfile=../addons/gdom_ui/demo/www/app.js",
+    "typecheck": "tsc --noEmit -p .",
+    "docs": "typedoc"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "typedoc": "^0.28.20",
+    "typescript": "~6.0"
+  }
+}

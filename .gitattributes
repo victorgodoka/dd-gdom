@@ -7,6 +7,8 @@
 .gitignore export-ignore
 .github export-ignore
 README.md export-ignore
+Doxyfile export-ignore
+web export-ignore
 addons/gdom_ui/tests export-ignore
 docs/* export-ignore
 docs/7.css.LICENSE -export-ignore

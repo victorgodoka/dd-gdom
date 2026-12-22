@@ -1,0 +1,9 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "name": "gDOM page client",
+  "entryPoints": ["../addons/gdom_ui/client/bridge.ts"],
+  "tsconfig": "tsconfig.json",
+  "out": "../docs/api/typescript",
+  "excludePrivate": true,
+  "readme": "none"
+}

@@ -22,7 +22,14 @@ public sealed class UiRouter
         DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
     };
 
+    /// <summary>
+    /// The connection to the page.
+    /// </summary>
     private readonly IUiHost _host;
+
+    /// <summary>
+    /// Handlers by message type. Each takes the payload and returns the reply.
+    /// </summary>
     private readonly Dictionary<string, Func<JsonElement?, object?>> _handlers = new(StringComparer.Ordinal);
 
     /// <summary>

@@ -10,6 +10,9 @@ namespace Gdom.Tests;
 /// </summary>
 public sealed class UiStorageTests : IDisposable
 {
+	/// <summary>
+	/// A folder of its own for each test.
+	/// </summary>
 	private readonly string _folder = Path.Combine(Path.GetTempPath(), "gdom-tests-" + Guid.NewGuid().ToString("N"));
 
 	/// <summary>

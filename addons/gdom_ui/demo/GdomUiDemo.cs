@@ -15,11 +15,29 @@ namespace Gdom.Demo;
 /// </remarks>
 public partial class GdomUiDemo : Control
 {
+    /// <summary>
+    /// The command-line argument that starts the self-test.
+    /// </summary>
     private const string SelfTestArgument = "--gdom-selftest";
 
+    /// <summary>
+    /// The node that shows the page.
+    /// </summary>
     private GdomUi _webUi = null!;
+
+    /// <summary>
+    /// The router for the page's requests.
+    /// </summary>
     private UiRouter _router = null!;
+
+    /// <summary>
+    /// The label that shows the last message in the Godot scene.
+    /// </summary>
     private Label _status = null!;
+
+    /// <summary>
+    /// Whether the self-test is running.
+    /// </summary>
     private bool _selfTest;
 
     /// <summary>

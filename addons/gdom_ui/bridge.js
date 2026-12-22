@@ -15,6 +15,7 @@
      */
     constructor(code, message, details) {
       super(message);
+      /** Always `GdomError`. It identifies the error across copies of this class. */
       __publicField(this, "name", "GdomError");
       /** The machine-readable reason. Branch on this, not on the message. */
       __publicField(this, "code");

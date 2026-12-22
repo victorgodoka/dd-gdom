@@ -50,18 +50,64 @@ public partial class GdomUi : Node, IUiHost
 	/// </summary>
 	public const string EmbeddedResourcePrefix = "GdomUi:";
 
+	/// <summary>
+	/// The name of the embedded resource that holds the injected bridge script.
+	/// </summary>
 	private const string BridgeResourceName = "GdomUi.bridge.js";
 
+	/// <summary>
+	/// Scripts that wait for the current page to become ready.
+	/// </summary>
 	private readonly List<string> _queuedScripts = new();
+
+	/// <summary>
+	/// Page messages that wait for the first <see cref="MessageReceived"/> handler.
+	/// </summary>
 	private readonly List<string> _pendingIncoming = new();
+
+	/// <summary>
+	/// The handlers of <see cref="MessageReceived"/>.
+	/// </summary>
 	private Action<string>? _messageReceived;
+
+	/// <summary>
+	/// The storage, created the first time it is used.
+	/// </summary>
 	private UiStorage? _storage;
+
+	/// <summary>
+	/// The native web view, or <see langword="null"/> outside the tree and on unsupported platforms.
+	/// </summary>
 	private IWebViewBackend? _backend;
+
+	/// <summary>
+	/// The page asked for with <see cref="Navigate"/> before the node entered the tree.
+	/// </summary>
 	private string? _pendingPage;
+
+	/// <summary>
+	/// The last <see cref="SetUiVisible"/> call, which overrides <see cref="ShowOnReady"/>. <see langword="null"/> until the first call.
+	/// </summary>
 	private bool? _visibilityRequest;
+
+	/// <summary>
+	/// Whether a page has become ready since the node entered the tree. The view stays hidden until then.
+	/// </summary>
 	private bool _hasShownPage;
+
+	/// <summary>
+	/// Whether a navigation was asked for and has not committed yet, so a ready signal still belongs to the old page.
+	/// </summary>
 	private bool _awaitingNavigation;
+
+	/// <summary>
+	/// Whether the document in the view has announced that it is ready.
+	/// </summary>
 	private bool _documentReady;
+
+	/// <summary>
+	/// Whether no web view could be created, so every call is ignored.
+	/// </summary>
 	private bool _unsupported;
 
 	/// <summary>

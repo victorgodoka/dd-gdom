@@ -38,6 +38,9 @@ public sealed class UiStorage(string filePath)
     /// </summary>
     public const string Unavailable = "storage_unavailable";
 
+    /// <summary>
+    /// The values by key, as they are in the file. <see langword="null"/> until the file is read.
+    /// </summary>
     private Dictionary<string, string>? _values;
 
     /// <summary>

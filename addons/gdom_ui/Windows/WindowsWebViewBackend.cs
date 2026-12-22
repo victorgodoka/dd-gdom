@@ -23,17 +23,59 @@ namespace Gdom.Windows;
 [SupportedOSPlatform("windows")]
 internal sealed partial class WindowsWebViewBackend : IWebViewBackend
 {
+	/// <summary>
+	/// The URL scheme served from Godot's file system.
+	/// </summary>
 	private const string Scheme = "app";
+
+	/// <summary>
+	/// The folder next to the executable where a game can ship a Fixed Version runtime.
+	/// </summary>
 	private const string FixedRuntimeFolderName = "WebView2Runtime";
 
+	/// <summary>
+	/// The window handle, bridge script and content resolver.
+	/// </summary>
 	private readonly WebViewBackendOptions _options;
+
+	/// <summary>
+	/// The Fixed Version runtime the game ships, or <see langword="null"/> to use the installed one.
+	/// </summary>
 	private readonly string? _runtimeFolder;
+
+	/// <summary>
+	/// Whether the loader folder was given to WebView2. Allowed once for the process.
+	/// </summary>
 	private static bool _loaderFolderSet;
+
+	/// <summary>
+	/// The WebView2 environment, once it is created.
+	/// </summary>
 	private CoreWebView2Environment? _environment;
+
+	/// <summary>
+	/// The WebView2 controller, once it is created.
+	/// </summary>
 	private CoreWebView2Controller? _controller;
+
+	/// <summary>
+	/// The address to load when the controller is ready.
+	/// </summary>
 	private string? _pendingUrl;
+
+	/// <summary>
+	/// The size asked for, applied when the controller is ready.
+	/// </summary>
 	private System.Drawing.Rectangle _bounds;
+
+	/// <summary>
+	/// The visibility asked for, applied when the controller is ready.
+	/// </summary>
 	private bool _visible;
+
+	/// <summary>
+	/// Whether <see cref="Dispose"/> has run.
+	/// </summary>
 	private bool _disposed;
 
 	/// <inheritdoc/>
@@ -315,6 +357,9 @@ internal sealed partial class WindowsWebViewBackend : IWebViewBackend
 			OS.ShellOpen(uri);
 	}
 
+	/// <summary>
+	/// The Win32 function that gives a window the keyboard focus.
+	/// </summary>
 	[LibraryImport("user32.dll")]
 	private static partial IntPtr SetFocus(IntPtr window);
 }

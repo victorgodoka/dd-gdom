@@ -17,36 +17,129 @@ namespace Gdom.Linux;
 [SupportedOSPlatform("linux")]
 internal sealed unsafe partial class LinuxWebViewBackend : IWebViewBackend
 {
+    /// <summary>
+    /// The URL scheme served from Godot's file system.
+    /// </summary>
     private const string Scheme = "app";
+
+    /// <summary>
+    /// The GTK 3 library.
+    /// </summary>
     private const string Gtk = "libgtk-3.so.0";
+
+    /// <summary>
+    /// The GDK 3 library.
+    /// </summary>
     private const string Gdk = "libgdk-3.so.0";
+
+    /// <summary>
+    /// The GObject library.
+    /// </summary>
     private const string GObject = "libgobject-2.0.so.0";
+
+    /// <summary>
+    /// The GLib library.
+    /// </summary>
     private const string GLib = "libglib-2.0.so.0";
+
+    /// <summary>
+    /// The GIO library.
+    /// </summary>
     private const string Gio = "libgio-2.0.so.0";
+
+    /// <summary>
+    /// The WebKitGTK 4.1 library.
+    /// </summary>
     private const string WebKit = "libwebkit2gtk-4.1.so.0";
+
+    /// <summary>
+    /// The JavaScriptCore library that ships with WebKitGTK.
+    /// </summary>
     private const string JavaScriptCore = "libjavascriptcoregtk-4.1.so.0";
+
+    /// <summary>
+    /// The Xlib library.
+    /// </summary>
     private const string X11 = "libX11.so.6";
 
+    /// <summary>
+    /// <c>GTK_WINDOW_POPUP</c>: a window without decorations.
+    /// </summary>
     private const int GtkWindowPopup = 1;
+
+    /// <summary>
+    /// <c>WEBKIT_USER_CONTENT_INJECT_TOP_FRAME</c>: the script runs in the main frame only.
+    /// </summary>
     private const int InjectTopFrame = 1;
+
+    /// <summary>
+    /// <c>WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START</c>: the script runs before the page's own scripts.
+    /// </summary>
     private const int InjectAtDocumentStart = 0;
+
+    /// <summary>
+    /// <c>WEBKIT_LOAD_STARTED</c>.
+    /// </summary>
     private const int LoadStarted = 0;
+
+    /// <summary>
+    /// <c>WEBKIT_LOAD_COMMITTED</c>.
+    /// </summary>
     private const int LoadCommitted = 2;
+
+    /// <summary>
+    /// <c>WEBKIT_POLICY_DECISION_TYPE_NEW_WINDOW_ACTION</c>.
+    /// </summary>
     private const int DecisionNewWindow = 1;
+
+    /// <summary>
+    /// <c>RevertToParent</c> of Xlib: where the focus goes when the focused window disappears.
+    /// </summary>
     private const int RevertToParent = 2;
 
     /// <summary>
     /// Backends by view. The <c>app://</c> handler is registered once for every view, so it finds its backend here.
     /// </summary>
     private static readonly Dictionary<IntPtr, LinuxWebViewBackend> Views = new();
+
+    /// <summary>
+    /// Whether GTK was initialized and the <c>app://</c> scheme registered. Done once for the process.
+    /// </summary>
     private static bool _initialized;
 
+    /// <summary>
+    /// The window handle, bridge script and content resolver.
+    /// </summary>
     private readonly WebViewBackendOptions _options;
+
+    /// <summary>
+    /// Keeps this object alive and reachable from the native callbacks.
+    /// </summary>
     private GCHandle _self;
+
+    /// <summary>
+    /// The GTK popup window that holds the view.
+    /// </summary>
     private IntPtr _window;
+
+    /// <summary>
+    /// The WebKit web view.
+    /// </summary>
     private IntPtr _view;
+
+    /// <summary>
+    /// The GDK display of the window.
+    /// </summary>
     private IntPtr _display;
+
+    /// <summary>
+    /// The X11 display behind <see cref="_display"/>.
+    /// </summary>
     private IntPtr _xDisplay;
+
+    /// <summary>
+    /// The X11 id of the GTK window, reparented into the game's window.
+    /// </summary>
     private nuint _xWindow;
 
     /// <inheritdoc/>
@@ -279,18 +372,30 @@ internal sealed unsafe partial class LinuxWebViewBackend : IWebViewBackend
         }
     }
 
+    /// <summary>
+    /// Called by WebKit for each message on the <c>godot</c> channel.
+    /// </summary>
     [UnmanagedCallersOnly]
     private static void OnMessage(IntPtr manager, IntPtr result, IntPtr data) =>
         Guard(data, "a page message", backend => backend.MessageReceived?.Invoke(MessageText(result)));
 
+    /// <summary>
+    /// Called by WebKit for each message on the <c>godotConsole</c> channel.
+    /// </summary>
     [UnmanagedCallersOnly]
     private static void OnConsole(IntPtr manager, IntPtr result, IntPtr data) =>
         Guard(data, "a console entry", backend => backend.ConsoleReceived?.Invoke(MessageText(result)));
 
+    /// <summary>
+    /// Called by WebKit for each message on the <c>godotReady</c> channel.
+    /// </summary>
     [UnmanagedCallersOnly]
     private static void OnReady(IntPtr manager, IntPtr result, IntPtr data) =>
         Guard(data, "a ready signal", backend => backend.PageReady?.Invoke());
 
+    /// <summary>
+    /// Called by WebKit when a navigation starts, commits or finishes.
+    /// </summary>
     [UnmanagedCallersOnly]
     private static void OnLoadChanged(IntPtr view, int loadEvent, IntPtr data) =>
         Guard(data, "a navigation", backend =>
@@ -301,6 +406,9 @@ internal sealed unsafe partial class LinuxWebViewBackend : IWebViewBackend
                 backend.NavigationCommitted?.Invoke();
         });
 
+    /// <summary>
+    /// Called by WebKit when a navigation fails. Returns 0 so WebKit shows its own error page.
+    /// </summary>
     [UnmanagedCallersOnly]
     private static int OnLoadFailed(IntPtr view, int loadEvent, IntPtr uri, IntPtr error, IntPtr data)
     {
@@ -308,6 +416,9 @@ internal sealed unsafe partial class LinuxWebViewBackend : IWebViewBackend
         return 0;
     }
 
+    /// <summary>
+    /// Called by WebKit when the process that renders the page ends unexpectedly.
+    /// </summary>
     [UnmanagedCallersOnly]
     private static void OnProcessTerminated(IntPtr view, int reason, IntPtr data) =>
         Guard(data, "a crashed page", backend => backend.ContentProcessTerminated?.Invoke());

@@ -2,6 +2,7 @@
 
 // ../addons/gdom_ui/client/bridge.ts
 var GdomError = class extends Error {
+  /** Always `GdomError`. It identifies the error across copies of this class. */
   name = "GdomError";
   /** The machine-readable reason. Branch on this, not on the message. */
   code;
@@ -50,9 +51,13 @@ function injectedStorage() {
   return injected;
 }
 var GodotBridge = class {
+  /** The injected host, once the bridge has connected. */
   host = null;
+  /** The requests that wait for a reply, by id. */
   pending = /* @__PURE__ */ new Map();
+  /** The event listeners, by event type. */
   listeners = /* @__PURE__ */ new Map();
+  /** The id of the next request. */
   nextId = 1;
   /**
    * Sends a request and waits for its reply.

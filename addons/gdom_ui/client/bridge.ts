@@ -75,6 +75,7 @@ export interface GdomErrorData {
  * ```
  */
 export class GdomError extends Error implements GdomErrorData {
+  /** Always `GdomError`. It identifies the error across copies of this class. */
   override readonly name = "GdomError";
   /** The machine-readable reason. Branch on this, not on the message. */
   readonly code: GdomErrorCode;
@@ -186,6 +187,7 @@ export interface Gdom {
 }
 
 declare global {
+  /** What the addon adds to `window`. */
   interface Window {
     /** Injected by the `gdom_ui` addon when the page runs inside the game. */
     godotHost?: { post(json: string): void };
@@ -195,12 +197,14 @@ declare global {
     gdom?: Gdom;
   }
 
+  /** The events the addon dispatches on `window`. */
   interface WindowEventMap {
     /** Dispatched for each gamepad button or axis change while the page is visible. */
     "gdom:gamepad": CustomEvent<GamepadInput>;
   }
 }
 
+/** The message of the error thrown when the page runs outside the game. */
 const HostNotFound = "Godot host not found: open this page inside the game.";
 
 /**
@@ -245,7 +249,14 @@ function injectedStorage(): GdomStorage {
  * }
  * ```
  */
-export type RequestMap<R> = { [K in keyof R]: { payload: unknown; reply: unknown } };
+export type RequestMap<R> = {
+  [K in keyof R]: {
+    /** What the page sends with the request. `void` for nothing. */
+    payload: unknown;
+    /** What the game answers. */
+    reply: unknown;
+  };
+};
 
 /**
  * Typed connection to the game: request/reply calls and event subscriptions.
@@ -268,9 +279,13 @@ export type RequestMap<R> = { [K in keyof R]: { payload: unknown; reply: unknown
  * ```
  */
 export class GodotBridge<R extends RequestMap<R>, E> {
+  /** The injected host, once the bridge has connected. */
   private host: { post(json: string): void } | null = null;
+  /** The requests that wait for a reply, by id. */
   private readonly pending = new Map<string, { resolve(value: unknown): void; reject(error: Error): void }>();
+  /** The event listeners, by event type. */
   private readonly listeners = new Map<string, Set<(payload: unknown) => void>>();
+  /** The id of the next request. */
   private nextId = 1;
 
   /**

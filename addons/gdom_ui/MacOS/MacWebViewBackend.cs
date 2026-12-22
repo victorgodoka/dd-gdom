@@ -24,27 +24,104 @@ internal sealed unsafe class MacWebViewBackend : IWebViewBackend
     /// </summary>
     public const string Scheme = "app";
 
+    /// <summary>
+    /// The channel of page messages.
+    /// </summary>
     private const string MessageChannel = "godot";
+
+    /// <summary>
+    /// The channel of forwarded console entries.
+    /// </summary>
     private const string ConsoleChannel = "godotConsole";
+
+    /// <summary>
+    /// The channel a page uses to announce that it is ready.
+    /// </summary>
     private const string ReadyChannel = "godotReady";
+
+    /// <summary>
+    /// Every channel the page can post to.
+    /// </summary>
     private static readonly string[] Channels = [MessageChannel, ConsoleChannel, ReadyChannel];
+
+    /// <summary>
+    /// <c>NSViewWidthSizable | NSViewHeightSizable</c>: the view follows the size of its parent.
+    /// </summary>
     private const nuint AutoresizeWidthAndHeight = 2 | 16;
+
+    /// <summary>
+    /// <c>WKUserScriptInjectionTimeAtDocumentStart</c>: the script runs before the page's own scripts.
+    /// </summary>
     private const nint InjectAtDocumentStart = 0;
+
+    /// <summary>
+    /// <c>WKNavigationActionPolicyCancel</c>.
+    /// </summary>
     private const nint PolicyCancel = 0;
+
+    /// <summary>
+    /// <c>WKNavigationActionPolicyAllow</c>.
+    /// </summary>
     private const nint PolicyAllow = 1;
 
+    /// <summary>
+    /// Backends by the native handler objects they own, so a callback finds its backend.
+    /// </summary>
     private static readonly Dictionary<IntPtr, MacWebViewBackend> Instances = new();
+
+    /// <summary>
+    /// The Objective-C class that receives page messages, created once.
+    /// </summary>
     private static IntPtr _messageHandlerClass;
+
+    /// <summary>
+    /// The Objective-C class that serves <c>app://</c>, created once.
+    /// </summary>
     private static IntPtr _schemeHandlerClass;
+
+    /// <summary>
+    /// The Objective-C class that decides navigations, created once.
+    /// </summary>
     private static IntPtr _navigationDelegateClass;
 
+    /// <summary>
+    /// The window handle, bridge script and content resolver.
+    /// </summary>
     private readonly WebViewBackendOptions _options;
+
+    /// <summary>
+    /// The content view of the game's window.
+    /// </summary>
     private IntPtr _contentView;
+
+    /// <summary>
+    /// The <c>WKWebView</c>.
+    /// </summary>
     private IntPtr _webView;
+
+    /// <summary>
+    /// The <c>WKUserContentController</c> that holds the bridge script and the channels.
+    /// </summary>
     private IntPtr _contentController;
+
+    /// <summary>
+    /// This backend's instance of the message handler class.
+    /// </summary>
     private IntPtr _messageHandler;
+
+    /// <summary>
+    /// This backend's instance of the scheme handler class.
+    /// </summary>
     private IntPtr _schemeHandler;
+
+    /// <summary>
+    /// This backend's instance of the navigation delegate class.
+    /// </summary>
     private IntPtr _navigationDelegate;
+
+    /// <summary>
+    /// Whether <see cref="Dispose"/> has run.
+    /// </summary>
     private bool _disposed;
 
     /// <inheritdoc/>

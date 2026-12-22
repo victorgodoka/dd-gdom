@@ -12,6 +12,7 @@
 import { GdomError, type Gdom, type GdomErrorData, type GdomStorage } from "./bridge";
 
 declare global {
+  /** What each native web view provides, and what this script adds. */
   interface Window {
     /** Present in WKWebView and WebKitGTK: one handler for each channel. */
     webkit?: { messageHandlers: Record<string, { postMessage(text: string): void }> };
@@ -41,6 +42,7 @@ interface Settlement {
  */
 const InternalPrefix = "\u001egdom:";
 
+/** The console methods that are forwarded to Godot. */
 const ConsoleLevels = ["log", "info", "warn", "error", "debug"] as const;
 
 /** Installs the host objects, once for each document. */
@@ -48,6 +50,13 @@ function install(): void {
   if (window.godotHost) return;
 
   const webkit = window.webkit;
+
+  /**
+   * Sends a text to the game on one channel, through whichever web view the page runs in.
+   *
+   * @param channel - The channel.
+   * @param text - The text.
+   */
   const send: (channel: Channel, text: string) => void = webkit
     ? (channel, text) => webkit.messageHandlers[channel].postMessage(text)
     : (channel, text) => window.chrome!.webview.postMessage(`${channel}\n${text}`);
@@ -60,8 +69,11 @@ function install(): void {
     }),
   });
 
+  /** The internal calls that wait for an answer, by id. */
   const pending = new Map<string, { resolve(value: unknown): void; reject(error: Error): void }>();
+  /** A random part for the ids of this document's calls. */
   const documentId = Math.random().toString(36).slice(2);
+  /** The number of the next call. */
   let nextId = 1;
 
   /**
@@ -110,6 +122,7 @@ function install(): void {
       throw new GdomError("invalid_key", "A storage key must be a non-empty string.", { key });
   };
 
+  /** The page's storage: each method checks its arguments, then calls the game. */
   const storage: GdomStorage = {
     async get<T = unknown>(key: string): Promise<T | null> {
       checkKey(key);
@@ -141,6 +154,7 @@ function install(): void {
     },
   };
 
+  /** The object exposed as `window.gdom`. */
   const gdom: Gdom = Object.freeze({ storage: Object.freeze(storage), GdomError });
   Object.defineProperty(window, "gdom", { value: gdom });
 
@@ -177,6 +191,7 @@ function install(): void {
     console.error("Unhandled promise rejection:", event.reason);
   });
 
+  /** Tells the game that the page can receive messages. */
   const announceReady = () => send("godotReady", "");
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", announceReady, { once: true });

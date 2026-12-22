@@ -9,8 +9,14 @@ namespace Gdom;
 /// </summary>
 internal static class MimeTypes
 {
+    /// <summary>
+    /// The type served for an extension that is not listed.
+    /// </summary>
     private const string Fallback = "application/octet-stream";
 
+    /// <summary>
+    /// Content types by file extension, with the leading dot.
+    /// </summary>
     private static readonly Dictionary<string, string> ByExtension = new(StringComparer.OrdinalIgnoreCase)
     {
         [".html"] = "text/html; charset=utf-8",

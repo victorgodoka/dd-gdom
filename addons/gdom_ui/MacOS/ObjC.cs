@@ -26,14 +26,40 @@ internal readonly record struct CGRect(double X, double Y, double Width, double 
 [SupportedOSPlatform("macos")]
 internal static unsafe class ObjC
 {
+    /// <summary>
+    /// The Objective-C runtime library.
+    /// </summary>
     private const string LibObjC = "/usr/lib/libobjc.A.dylib";
+
+    /// <summary>
+    /// The WebKit framework.
+    /// </summary>
     private const string WebKitPath = "/System/Library/Frameworks/WebKit.framework/WebKit";
 
+    /// <summary>
+    /// The loaded Objective-C runtime.
+    /// </summary>
     private static readonly IntPtr LibHandle = NativeLibrary.Load(LibObjC);
+
+    /// <summary>
+    /// The address of <c>objc_msgSend</c>.
+    /// </summary>
     private static readonly IntPtr MsgSend = NativeLibrary.GetExport(LibHandle, "objc_msgSend");
+
+    /// <summary>
+    /// The address of <c>objc_msgSend_stret</c>, which x64 uses to return large structs. Zero on arm64.
+    /// </summary>
     private static readonly IntPtr MsgSendStret =
         RuntimeInformation.ProcessArchitecture == Architecture.X64 ? NativeLibrary.GetExport(LibHandle, "objc_msgSend_stret") : IntPtr.Zero;
+
+    /// <summary>
+    /// Registered selectors by name.
+    /// </summary>
     private static readonly Dictionary<string, IntPtr> Selectors = new();
+
+    /// <summary>
+    /// Whether the WebKit framework has been loaded.
+    /// </summary>
     private static bool _webKitLoaded;
 
     [DllImport(LibObjC)]

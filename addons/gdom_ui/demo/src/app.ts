@@ -12,41 +12,66 @@ import { GdomError, GodotBridge, storage, type Envelope } from "../../client/bri
 
 /** What the page can ask the game, with the reply to each request. */
 interface Requests {
+  /** Asks for the engine version, the system and the renderer. */
   "system.info": { payload: void; reply: { engine: string; os: string; renderer: string } };
+  /** Sends a text that the game echoes with the current frame number. */
   ping: { payload: { text: string }; reply: { echo: string; frame: number } };
+  /** Hides the page so the Godot scene takes the input. */
   "game.show": { payload: void; reply: void };
+  /** Reports the self-test results. */
   selftest: { payload: SelfTestResults; reply: void };
+  /** Confirms a message from the game, on the self-test pages. */
   received: { payload: Envelope; reply: void };
+  /** Has no handler in the game, so the self-test can check the error it gets. */
   "selftest.unknown": { payload: void; reply: void };
 }
 
 /** What the game sends without being asked. */
 interface Events {
+  /** The frame rate and the memory in use, once a second. */
   stats: { fps: number; memoryMb: number };
 }
 
 /** What the self-test page reports to the game. */
 interface SelfTestResults {
+  /** The HTTP status of a file that exists. */
   fetchStatus: number;
+  /** The content type of that file. */
   fetchType: string | null;
+  /** The HTTP status of a file that does not exist. */
   missingStatus: number;
+  /** The HTTP status of a path outside the content folder. */
   traversalStatus: number;
+  /** A text with a non-ASCII character, to check the encoding. */
   unicode: string;
+  /** Whether `window.godotHost` exists. */
   hasGodotHost: boolean;
+  /** The reply to a `ping` request. */
   reply: Requests["ping"]["reply"];
+  /** A value read back from the storage after it was saved. */
   storageValue: unknown;
+  /** The same key read after it was deleted. */
   storageAfterDelete: unknown;
+  /** The error code of a storage call with an empty key. */
   storageErrorCode: string;
+  /** The error code of a request that has no handler. */
   requestErrorCode: string;
 }
 
+/** The storage key of the last ping text. */
 const PingTextKey = "demo.pingText";
 
+/** The page's query string. */
 const query = new URLSearchParams(location.search);
+/** Whether this page runs the self-test. */
 const selfTest = query.has("selftest");
+/** Whether this page confirms each message from the game. */
 const confirming = selfTest || query.has("phase");
+/** Whether the page runs inside the game. */
 const inGame = typeof window.godotHost?.post === "function";
+/** The connection to the game. */
 const godot = new GodotBridge<Requests, Events>();
+/** How many messages the game has sent. */
 let messages = 0;
 
 /**
@@ -103,7 +128,9 @@ function watchMessages(): void {
   };
 }
 
+/** Every window of the desktop. */
 const windows = [...document.querySelectorAll<HTMLElement>(".window")];
+/** The stacking order of the window in front. */
 let top = 1;
 
 /**
@@ -167,7 +194,9 @@ for (const each of windows) {
   });
 }
 
+/** The button that opens the start menu. */
 const startButton = element("start");
+/** The start menu. */
 const startMenu = element("start-menu");
 
 /**

@@ -78,7 +78,23 @@ public sealed class UiRouterTests
 
 		host.FromPage("""{"type":"save","id":"1","payload":{"name":" "}}""");
 
-		Assert.Equal("Choose a name first.", Assert.Single(host.Posted).Error);
+		var reply = Assert.Single(host.Posted);
+		Assert.Equal("Choose a name first.", reply.Error);
+		Assert.Equal(UiError.Rejected, reply.Code);
+	}
+
+	/// <summary>
+	/// A <see cref="UiError"/> created with a code sends that code.
+	/// </summary>
+	[Fact]
+	public void UiErrorCodeIsSent()
+	{
+		var host = new FakeUiHost();
+		new UiRouter(host).On("buy", () => throw new UiError("Not enough gold.", "not_enough_gold"));
+
+		host.FromPage("""{"type":"buy","id":"1"}""");
+
+		Assert.Equal("not_enough_gold", Assert.Single(host.Posted).Code);
 	}
 
 	/// <summary>
@@ -96,7 +112,9 @@ public sealed class UiRouterTests
 		host.FromPage("""{"type":"boom","id":"1"}""");
 
 		Assert.Contains("secret", Assert.Single(diagnostics));
-		Assert.Equal("Internal error.", Assert.Single(host.Posted).Error);
+		var reply = Assert.Single(host.Posted);
+		Assert.Equal("Internal error.", reply.Error);
+		Assert.Equal(UiError.Internal, reply.Code);
 	}
 
 	/// <summary>
@@ -113,7 +131,9 @@ public sealed class UiRouterTests
 		host.FromPage("""{"type":"nope","id":"3"}""");
 
 		Assert.Contains("nope", Assert.Single(diagnostics));
-		Assert.Equal("Unknown message 'nope'.", Assert.Single(host.Posted).Error);
+		var reply = Assert.Single(host.Posted);
+		Assert.Equal("Unknown message 'nope'.", reply.Error);
+		Assert.Equal(UiError.UnknownMessage, reply.Code);
 	}
 
 	/// <summary>
@@ -137,16 +157,18 @@ public sealed class UiRouterTests
 	/// A request with a missing or mistyped payload gets an error reply.
 	/// </summary>
 	[Theory]
-	[InlineData("""{"type":"save","id":"2"}""", "'save' requires a payload.")]
-	[InlineData("""{"type":"save","id":"2","payload":{"name":5}}""", "Invalid payload for 'save'.")]
-	public void BadPayloadIsRejected(string json, string error)
+	[InlineData("""{"type":"save","id":"2"}""", "'save' requires a payload.", UiError.PayloadRequired)]
+	[InlineData("""{"type":"save","id":"2","payload":{"name":5}}""", "Invalid payload for 'save'.", UiError.InvalidPayload)]
+	public void BadPayloadIsRejected(string json, string error, string code)
 	{
 		var host = new FakeUiHost();
 		new UiRouter(host).On<Save>("save", save => save.Name);
 
 		host.FromPage(json);
 
-		Assert.Equal(error, Assert.Single(host.Posted).Error);
+		var reply = Assert.Single(host.Posted);
+		Assert.Equal(error, reply.Error);
+		Assert.Equal(code, reply.Code);
 	}
 
 	/// <summary>

@@ -9,7 +9,8 @@ namespace Gdom;
 /// </summary>
 /// <remarks>
 /// A message carrying an <c>id</c> is a request: its handler's return value, or its <see cref="UiError"/>, is sent back
-/// as a <c>reply</c> with the same id. Messages without an id get no reply.
+/// as a <c>reply</c> with the same id. A failed reply carries the error text and a machine-readable code.
+/// Messages without an id get no reply.
 /// </remarks>
 public sealed class UiRouter
 {
@@ -57,7 +58,7 @@ public sealed class UiRouter
         {
             var value = payload is { } element ? element.Deserialize<TPayload>(Json) : default;
             if (value is null)
-                throw new UiError($"'{type}' requires a payload.");
+                throw new UiError($"'{type}' requires a payload.", UiError.PayloadRequired);
             return handler(value);
         });
     }
@@ -103,7 +104,7 @@ public sealed class UiRouter
         if (!_handlers.TryGetValue(message.Type, out var handler))
         {
             Diagnostic?.Invoke($"No handler for '{message.Type}'.");
-            Reply(message.Id, null, $"Unknown message '{message.Type}'.");
+            Reply(message.Id, null, new UiError($"Unknown message '{message.Type}'.", UiError.UnknownMessage));
             return;
         }
 
@@ -113,16 +114,16 @@ public sealed class UiRouter
         }
         catch (UiError ex)
         {
-            Reply(message.Id, null, ex.Message);
+            Reply(message.Id, null, ex);
         }
         catch (Exception ex) when (ex is JsonException or NotSupportedException)
         {
-            Reply(message.Id, null, $"Invalid payload for '{message.Type}'.");
+            Reply(message.Id, null, new UiError($"Invalid payload for '{message.Type}'.", UiError.InvalidPayload));
         }
         catch (Exception ex)
         {
             Diagnostic?.Invoke($"'{message.Type}' failed: {ex}");
-            Reply(message.Id, null, "Internal error.");
+            Reply(message.Id, null, new UiError("Internal error.", UiError.Internal));
         }
     }
 
@@ -131,12 +132,12 @@ public sealed class UiRouter
     /// </summary>
     /// <param name="id">The request id, or <see langword="null"/>.</param>
     /// <param name="payload">The reply data.</param>
-    /// <param name="error">The error text, when the request failed.</param>
-    private void Reply(string? id, object? payload, string? error)
+    /// <param name="error">The failure, when the request failed.</param>
+    private void Reply(string? id, object? payload, UiError? error)
     {
         if (id is null)
             return;
-        Send(new UiEnvelope("reply", error is null ? ToElement(payload) : null, id, error));
+        Send(new UiEnvelope("reply", error is null ? ToElement(payload) : null, id, error?.Message, error?.Code));
     }
 
     /// <summary>

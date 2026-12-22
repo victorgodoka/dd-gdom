@@ -1,0 +1,166 @@
+using System.Linq;
+using System.Text.Json;
+using Godot;
+
+namespace GodotWebUi.Demo;
+
+/// <summary>
+/// Demonstrates <see cref="WebUi"/> and <see cref="UiRouter"/>: a Windows 7 style desktop made in HTML that
+/// sends requests to the game, gets replies and events back, and hands the screen over to the game.
+/// </summary>
+/// <remarks>
+/// Run the scene with <c>-- --webui-selftest</c> to exercise the addon without input: the page reports what it
+/// could fetch, confirms every message it gets, the view is hidden and shown again, and the game quits.
+/// </remarks>
+public partial class WebUiDemo : Control
+{
+    private const string SelfTestArgument = "--webui-selftest";
+
+    private WebUi _webUi = null!;
+    private UiRouter _router = null!;
+    private Label _status = null!;
+    private bool _selfTest;
+
+    /// <summary>
+    /// The text of a ping.
+    /// </summary>
+    /// <param name="Text">What the page typed.</param>
+    private sealed record Ping(string Text);
+
+    /// <summary>
+    /// Switches the page to self-test mode before <see cref="WebUi"/> loads it.
+    /// </summary>
+    public override void _EnterTree()
+    {
+        _selfTest = OS.GetCmdlineUserArgs().Contains(SelfTestArgument);
+        if (_selfTest)
+            GetNode<WebUi>("WebUi").StartPage = "index.html?selftest";
+    }
+
+    /// <summary>
+    /// Registers the message handlers, wires the "back" button and starts the once-a-second event.
+    /// </summary>
+    public override void _Ready()
+    {
+        _webUi = GetNode<WebUi>("WebUi");
+        _status = GetNode<Label>("%Status");
+        _webUi.PageReady += () => Log($"page ready, supported={_webUi.IsSupported}, visible={_webUi.IsUiVisible}");
+        GetNode<Button>("%ShowButton").Pressed += _webUi.ShowUi;
+
+        // Sent before the page exists: WebUi keeps it until the page is ready.
+        _webUi.Post(JsonSerializer.Serialize(new { type = "queued", payload = new { sentBeforeReady = true } }));
+
+        if (_selfTest)
+        {
+            // Listening late checks that WebUi keeps the page's messages until someone does.
+            GetTree().CreateTimer(1.0).Timeout += Listen;
+            return;
+        }
+
+        Listen();
+        var timer = new Timer { WaitTime = 1.0, Autostart = true };
+        timer.Timeout += () => _router.Emit("stats", new
+        {
+            fps = (int)Engine.GetFramesPerSecond(),
+            memoryMb = (int)(OS.GetStaticMemoryUsage() >> 20),
+        });
+        AddChild(timer);
+    }
+
+    /// <summary>
+    /// Creates the router over the web view and registers what the page may ask for.
+    /// </summary>
+    private void Listen()
+    {
+        _router = new UiRouter(_webUi);
+        _router.Diagnostic += message => GD.PushWarning($"[demo] {message}");
+
+        _router.On("system.info", () => new
+        {
+            engine = Engine.GetVersionInfo()["string"].AsString(),
+            os = $"{OS.GetName()} {OS.GetVersion()}",
+            renderer = RenderingServer.GetVideoAdapterName(),
+        });
+        _router.On<Ping>("ping", ping =>
+        {
+            Log($"page → ping: {ping.Text}");
+            return new { echo = ping.Text, frame = Engine.GetFramesDrawn() };
+        });
+        _router.On("game.show", () =>
+        {
+            _webUi.HideUi();
+            _status.Text = "Jogo em primeiro plano. O HTML está escondido.";
+            return null;
+        });
+
+        _router.On<JsonElement>("selftest", results =>
+        {
+            Log($"page → selftest: {results.GetRawText()}");
+            _router.Emit("echo", new { text = "Olá do Godot ✓" });
+            return null;
+        });
+        _router.On<JsonElement>("received", message =>
+        {
+            var type = message.GetProperty("type").GetString();
+            Log($"page → received: {type}");
+            if (_selfTest)
+                ContinueSelfTest(type);
+            return null;
+        });
+    }
+
+    /// <summary>
+    /// Runs the next self-test step after the page confirmed the previous one.
+    /// </summary>
+    /// <param name="confirmed">The type of the message the page just received.</param>
+    private void ContinueSelfTest(string? confirmed)
+    {
+        switch (confirmed)
+        {
+            case "echo":
+                _webUi.Navigate("index.html?phase=2");
+                _router.Emit("after_navigate");
+                break;
+            case "after_navigate":
+                _webUi.EvaluateJavaScript("location.reload()");
+                _router.Emit("after_reload");
+                break;
+            case "after_reload":
+                _webUi.Navigate("index.html?phase=2#section");
+                _router.Emit("after_fragment");
+                break;
+            case "after_fragment":
+                _webUi.EvaluateJavaScript("location.href = 'ftp://example.invalid/'");
+                _router.Emit("after_blocked");
+                break;
+            case "after_blocked":
+                FinishSelfTest();
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Hides and shows the view again, reports the states and quits.
+    /// </summary>
+    private async void FinishSelfTest()
+    {
+        _webUi.HideUi();
+        Log($"hidden: visible={_webUi.IsUiVisible}");
+        await ToSignal(GetTree().CreateTimer(0.5), SceneTreeTimer.SignalName.Timeout);
+        _webUi.ShowUi();
+        Log($"shown: visible={_webUi.IsUiVisible}");
+        await ToSignal(GetTree().CreateTimer(0.5), SceneTreeTimer.SignalName.Timeout);
+        Log("selftest done");
+        GetTree().Quit();
+    }
+
+    /// <summary>
+    /// Prints a line to the output and the on-screen status.
+    /// </summary>
+    /// <param name="text">The line.</param>
+    private void Log(string text)
+    {
+        GD.Print($"[demo] {text}");
+        _status.Text = text;
+    }
+}

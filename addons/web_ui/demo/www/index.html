@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>WebUi demo</title>
+<link rel="stylesheet" href="7.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="desktop">
+    <a class="icon" href="#" data-open="system"><span>🖥️</span>Computador</a>
+    <a class="icon" href="#" data-open="demo"><span>🌐</span>WebUi Demo</a>
+    <a class="icon" href="#" data-action="game"><span>🎮</span>Jogo (Godot)</a>
+
+    <section class="window glass active" id="demo" style="left: 180px; top: 60px; width: 460px">
+      <div class="title-bar">
+        <div class="title-bar-text">WebUi Demo</div>
+        <div class="title-bar-controls">
+          <button aria-label="Minimize"></button>
+          <button aria-label="Maximize" disabled></button>
+          <button aria-label="Close"></button>
+        </div>
+      </div>
+      <div class="window-body has-space">
+        <p>Esta área de trabalho é uma página HTML servida de <code>app://ui/</code> dentro do Godot.</p>
+        <fieldset>
+          <legend>Mensagens</legend>
+          <div class="field-row">
+            <input id="ping-text" type="text" value="Olá, Godot!" aria-label="Texto do ping">
+            <button id="ping" class="default">Enviar ping</button>
+            <button data-action="game">Ir para o jogo</button>
+          </div>
+        </fieldset>
+        <ul id="log" role="listbox" class="has-shadow"></ul>
+      </div>
+      <div class="status-bar">
+        <p class="status-bar-field" id="status">Conectando…</p>
+        <p class="status-bar-field" id="count">0 mensagens</p>
+      </div>
+    </section>
+
+    <section class="window glass" id="system" style="left: 520px; top: 240px; width: 360px" hidden>
+      <div class="title-bar">
+        <div class="title-bar-text">Sistema</div>
+        <div class="title-bar-controls">
+          <button aria-label="Minimize"></button>
+          <button aria-label="Close"></button>
+        </div>
+      </div>
+      <div class="window-body has-space">
+        <fieldset>
+          <legend>Motor</legend>
+          <p id="system-engine">…</p>
+          <p id="system-os">…</p>
+        </fieldset>
+        <fieldset>
+          <legend>Desempenho (evento a cada segundo)</legend>
+          <p id="system-fps">Aguardando o Godot…</p>
+          <div role="progressbar" aria-label="Quadros por segundo"><div id="system-fps-bar" style="width: 0"></div></div>
+        </fieldset>
+      </div>
+    </section>
+
+    <ul id="start-menu" role="menu" class="can-hover" hidden>
+      <li role="menuitem"><a href="#" data-open="demo">WebUi Demo</a></li>
+      <li role="menuitem" class="has-divider"><a href="#" data-open="system">Computador</a></li>
+      <li role="menuitem"><a href="#" data-action="game">Ir para o jogo</a></li>
+    </ul>
+  </main>
+
+  <footer id="taskbar">
+    <a id="start" href="#" aria-label="Iniciar" aria-controls="start-menu" aria-expanded="false"></a>
+    <nav id="tasks"></nav>
+    <time id="clock"></time>
+  </footer>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,127 @@
+/* Layout of the desktop only: every control is styled by 7.css. */
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  user-select: none;
+}
+
+body {
+  font: 9pt "Segoe UI", sans-serif;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(ellipse at 70% 60%, rgb(140 220 255 / 0.55), transparent 55%),
+    radial-gradient(ellipse at 20% 90%, rgb(90 200 140 / 0.35), transparent 50%),
+    linear-gradient(160deg, #0b4f9c, #1d86d8 55%, #0a3f86);
+}
+
+[hidden] {
+  display: none !important;
+}
+
+#desktop {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px;
+}
+
+.icon {
+  box-sizing: border-box;
+  text-decoration: none;
+  cursor: default;
+  width: 84px;
+  padding: 6px 0;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  color: #fff;
+  text-align: center;
+  text-shadow: 0 1px 3px #000;
+}
+
+.icon span {
+  display: block;
+  font-size: 34px;
+}
+
+.icon:hover,
+.icon:focus-visible {
+  background: rgb(190 225 255 / 0.3);
+  border-color: rgb(210 235 255 / 0.7);
+}
+
+.window {
+  position: absolute;
+  --window-background-color: #4a8fd6;
+}
+
+.window:not(.active) {
+  --window-background-color: #9db9d6;
+}
+
+.title-bar {
+  cursor: default;
+}
+
+#log {
+  height: 150px;
+  margin-top: 10px;
+}
+
+[role="progressbar"] {
+  width: 100%;
+}
+
+#start-menu {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  z-index: 1000;
+  min-width: 200px;
+}
+
+#taskbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 10px 0 6px;
+  background: linear-gradient(rgb(255 255 255 / 0.35), rgb(255 255 255 / 0.05) 45%, rgb(0 0 0 / 0.15)), rgb(30 80 140 / 0.75);
+  border-top: 1px solid rgb(255 255 255 / 0.5);
+  box-shadow: 0 -1px 0 rgb(0 0 0 / 0.5);
+}
+
+#start {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 25%, rgb(255 255 255 / 0.9), transparent 45%),
+    conic-gradient(#f25022 0 25%, #7fba00 0 50%, #ffb900 0 75%, #00a4ef 0) center / 16px 16px no-repeat,
+    radial-gradient(circle, #5fb4f2, #0f4f9a);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.6), inset 0 0 6px rgb(255 255 255 / 0.8);
+}
+
+#start:hover,
+#start:focus-visible,
+#start[aria-expanded="true"] {
+  filter: brightness(1.25);
+}
+
+#tasks {
+  flex: 1;
+  display: flex;
+  gap: 4px;
+}
+
+#clock {
+  color: #fff;
+  text-align: center;
+  white-space: pre;
+}

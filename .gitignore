@@ -1,3 +1,69 @@
-# Godot 4+ specific ignores
+# Godot 4+ cache, imported assets and editor state
 .godot/
+*.translation
+addons/*
+!addons/web_ui/
+.agents
+.claude
+skills-lock.json
+.react-router/
+
+# Godot 3 leftovers
+.import/
+export.cfg
+export_credentials.cfg
+
+# Export output and templates
 /android/
+/build/
+/export/
+/exports/
+*.apk
+*.aab
+*.pck
+*.zip
+
+# Signing keys
+*.keystore
+*.jks
+
+# .NET / C#
+bin/
+obj/
+.mono/
+data_*/
+mono_crash.*.json
+*.user
+*.suo
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.rsuser
+*.DotSettings.user
+.vs/
+.vscode/
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/
+.fleet/
+
+# Navigation UI: sources live in web/, the build output in ui/ is generated
+/ui/
+web/node_modules/
+web/build/
+web/.react-router/
+
+# Local MCP config (contains an API token)
+.mcp.json
+
+# OS files
+.DS_Store
+._*
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+*~
+*.swp
+*.tmp
+

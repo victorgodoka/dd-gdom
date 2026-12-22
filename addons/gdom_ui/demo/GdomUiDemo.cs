@@ -89,14 +89,14 @@ public partial class GdomUiDemo : Control
         _router.On("game.show", () =>
         {
             _webUi.HideUi();
-            _status.Text = "Jogo em primeiro plano. O HTML está escondido.";
+            _status.Text = "The game is in front. The HTML is hidden.";
             return null;
         });
 
         _router.On<JsonElement>("selftest", results =>
         {
             Log($"page → selftest: {results.GetRawText()}");
-            _router.Emit("echo", new { text = "Olá do Godot ✓" });
+            _router.Emit("echo", new { text = "Hello from Godot ✓" });
             return null;
         });
         _router.On<JsonElement>("received", message =>

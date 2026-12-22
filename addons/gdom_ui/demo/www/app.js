@@ -5,7 +5,7 @@ const query = new URLSearchParams(location.search);
 const selfTest = query.has("selftest");
 // Later self-test pages only confirm what they receive, so the game can drive the next step.
 const confirming = selfTest || query.has("phase");
-const host = window.godotHost ?? { post: (text) => console.log("(sem Godot)", text) };
+const host = window.godotHost ?? { post: (text) => console.log("(no Godot)", text) };
 const pending = new Map();
 const listeners = new Map();
 let nextId = 1;
@@ -65,7 +65,7 @@ function log(text) {
 
 /** Counts one more message in the status bar. */
 function count() {
-  document.getElementById("count").textContent = `${++messages} mensagens`;
+  document.getElementById("count").textContent = `${++messages} messages`;
 }
 
 // Windows: focus, drag by the title bar, minimize, close, and one taskbar button each.
@@ -173,7 +173,7 @@ for (const button of document.querySelectorAll('[data-action="game"]')) {
 function tick() {
   const now = new Date();
   document.getElementById("clock").textContent =
-    `${now.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}\n${now.toLocaleDateString("pt-BR")}`;
+    `${now.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}\n${now.toLocaleDateString("en-US")}`;
 }
 tick();
 setInterval(tick, 1000);
@@ -182,17 +182,17 @@ setInterval(tick, 1000);
 
 document.getElementById("ping").addEventListener("click", async () => {
   const text = document.getElementById("ping-text").value;
-  log(`Página → ping ${JSON.stringify({ text })}`);
+  log(`Page → ping ${JSON.stringify({ text })}`);
   try {
     const reply = await request("ping", { text });
-    log(`Godot → resposta ${JSON.stringify(reply)}`);
+    log(`Godot → reply ${JSON.stringify(reply)}`);
   } catch (error) {
-    log(`Godot → erro: ${error.message}`);
+    log(`Godot → error: ${error.message}`);
   }
 });
 
 listeners.set("stats", ({ fps, memoryMb }) => {
-  document.getElementById("system-fps").textContent = `${fps} quadros por segundo · ${memoryMb} MB em uso`;
+  document.getElementById("system-fps").textContent = `${fps} frames per second · ${memoryMb} MB in use`;
   document.getElementById("system-fps-bar").style.width = `${Math.min(100, (fps / 144) * 100)}%`;
 });
 
@@ -207,7 +207,7 @@ async function runSelfTest() {
   results.fetchType = css.headers.get("content-type");
   results.missingStatus = (await fetch("missing.txt")).status;
   results.traversalStatus = (await fetch("..%5C..%5Cproject.godot")).status;
-  results.unicode = "Olá, Godot ✓";
+  results.unicode = "Hello, Godot ✓";
   results.hasGodotHost = typeof window.godotHost?.post === "function";
   results.reply = await request("ping", { text: "selftest" });
   console.log("selftest console ok");
@@ -218,9 +218,9 @@ focusWindow(document.getElementById("demo"));
 if (selfTest) void runSelfTest();
 else if (window.godotHost && !confirming) {
   const info = await request("system.info");
-  document.getElementById("status").textContent = `Conectado ao Godot ${info.engine}`;
+  document.getElementById("status").textContent = `Connected to Godot ${info.engine}`;
   document.getElementById("system-engine").textContent = `Godot ${info.engine}`;
   document.getElementById("system-os").textContent = `${info.os} · ${info.renderer}`;
 } else {
-  document.getElementById("status").textContent = "Fora do Godot";
+  document.getElementById("status").textContent = "Outside Godot";
 }

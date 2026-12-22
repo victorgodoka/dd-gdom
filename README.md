@@ -54,9 +54,14 @@ operating system’s native web view, so you ship your UI without bundling a bro
 </p>
 
 The included demo recreates a Windows 7-style desktop with [7.css](https://khang-nd.github.io/7.css/).
-Open [GdomUiDemo.tscn](addons/gdom_ui/demo/GdomUiDemo.tscn) after [installation](#install), build the C# project, and press **F6**.
-Watch the game send stats every second, send a request from the desktop, then use the demo button
-to hide the desktop and return to the game.
+
+1. Open this repository in Godot and build the C# project.
+2. Press **F5**. The demo is the main scene. If you copied `demo/` into your own project, open
+   [GdomUiDemo.tscn](addons/gdom_ui/demo/GdomUiDemo.tscn) and press **F6**.
+3. Click the **Computer** icon to open the **System** window. The game sends the statistics in it once a second.
+4. Click **Send ping** to send a request and read the reply in the message log.
+5. Click **Go to the game** to hide the desktop and return to the game.
+6. Click **Back to Windows 7** to show the desktop again.
 
 <details>
 <summary>Can’t see or interact with the demo in the Godot editor?</summary>
@@ -80,8 +85,10 @@ Older versions are untested.
 
 The Linux backend compiles but hasn’t been tested on a Linux machine.
 
-On Wayland, Android, iOS, and web exports, `GdomUi.IsSupported` returns `false` and the node ignores calls.
-If your game depends on the menu, read this property in `_Ready` or later and show an alternative UI.
+On Wayland, Android, iOS, and web exports, `GdomUi.IsSupported` returns `false`, the node writes a warning to
+the Godot output, and it ignores calls. Headless runs behave the same way, without the warning.
+
+If your game depends on the menu, read `IsSupported` in `_Ready` or later and show an alternative UI.
 Before the node enters the tree, the property is always `false`.
 
 ## Install
@@ -228,7 +235,7 @@ for structured messages.
 | `ContentRoot` | `res://ui` | The folder that contains your pages. |
 | `StartPage` | `index.html` | The first page the node loads, relative to `ContentRoot`. |
 | `ShowOnReady` | `true` | Shows the web view when the start page has loaded. A call to `ShowUi` or `HideUi` overrides it. |
-| `TransparentBackground` | `false` | Lets the game show through transparent areas of the page. The node reads it when it enters the tree. Linux doesn’t support it. |
+| `TransparentBackground` | `false` | Lets the game show through transparent areas of the page. The node reads it when it enters the tree. Linux doesn’t support it. If the platform can’t make the web view transparent, the node writes a warning. |
 | `DeveloperTools` | `true` | Makes the web inspector available (right-click, then Inspect Element). Release builds always disable it. |
 
 ### Methods, events, and state
@@ -240,7 +247,7 @@ for structured messages.
 | `ShowUi()` | Shows the web view and gives it keyboard focus. |
 | `HideUi()` | Hides the web view and returns keyboard focus to the game. The hidden page keeps running. |
 | `SetUiVisible(bool)` | Same as `ShowUi()` for `true` and `HideUi()` for `false`. |
-| `Navigate(string page)` | Loads another page from `ContentRoot`. The path can include a query string or a fragment. |
+| `Navigate(string page)` | Loads another page from `ContentRoot`. The path can include a query string or a fragment. If you call it before the node enters the tree, the node loads that page instead of `StartPage`. |
 | `EvaluateJavaScript(string script)` | Runs a script in the current page. It doesn’t return a result. |
 | `PageReady` | Fires each time a page has loaded and can receive messages. |
 | `IsSupported` | `true` if a web view is available on this platform. |
@@ -252,7 +259,7 @@ for structured messages.
 **Message queues.** If the page isn’t ready, `Post` queues the message. That includes calls you make before
 the node enters the tree. The node sends queued messages in order once the page is ready. Messages from the
 page wait until you add the first `MessageReceived` handler. `Navigate` discards messages still queued for
-the old page.
+the old page. If the page doesn’t define `window.__godotReceive`, it drops the message and logs a warning.
 
 **Visibility.** The node doesn’t show the web view before the first page has loaded. If you call `ShowUi`
 earlier, the web view appears when that page is ready.
@@ -264,8 +271,8 @@ node returns a 404 and writes a warning to the Godot output.
 **External links.** The web view shows only `app://` pages. Links with the `http`, `https`, or `mailto` scheme
 open in the system’s default application. The web view blocks every other scheme.
 
-**Console output.** The Godot output shows `console.log`, `console.warn`, and `console.error` calls with a
-`[web]` prefix. It also shows uncaught errors and unhandled promise rejections.
+**Console output.** The Godot output shows `console.log`, `console.info`, `console.debug`, `console.warn`, and
+`console.error` calls with a `[web]` prefix. It also shows uncaught errors and unhandled promise rejections.
 
 **Page crashes.** If the process that renders the page stops, the node writes a warning and reloads the page.
 Messages you post during the reload wait in the queue until the page is ready.
@@ -345,8 +352,8 @@ const off = godot.on("level.finished", (result) => console.log(result.won));
   prerender.
 - If the page isn’t running in the game, the first call throws `Godot host not found`.
 
-`bridge.ts` has no dependencies. You can also import it straight from the addon folder. If you use Vite and do
-that, add the addon path to `server.fs.allow`.
+`bridge.ts` has no dependencies. You can also import it from the addon folder without copying it. If you do that
+with Vite, add the addon path to `server.fs.allow`.
 
 ## Export your game
 
@@ -379,22 +386,24 @@ The self-test logs each step with a `[demo]` prefix.
 1. It exchanges messages with the page.
 2. It navigates to the page with a different query string.
 3. It reloads the page.
-4. It tries a blocked URL.
-5. It hides the web view and shows it again.
-6. It quits the game.
+4. It navigates to a fragment on the same page.
+5. It tries a blocked URL.
+6. It hides the web view and shows it again.
+7. It quits the game.
 
 The self-test also requests a file that doesn’t exist and a path outside the content folder. The two
 "not found" warnings in the output are expected.
 
 ## Support gDOM
 
-If gDOM helped you build a menu or HUD, you can buy me a coffee on Ko-fi. Your support helps me maintain the addon and test it across platforms.
+If gDOM helped you build a menu or HUD, you can buy me a coffee on Ko-fi. Your support pays for the time I spend
+maintaining the addon and testing it on each platform.
 
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/H2H64LHFL)
 
 ## Credits
 
-Pixel art for the transparent menu and social preview — <a href="https://www.magnific.com">designed by pikisuperstar - Magnific.com</a>.
+Pixel art for the transparent menu and social preview: <a href="https://www.magnific.com">designed by pikisuperstar - Magnific.com</a>.
 
 ## License
 

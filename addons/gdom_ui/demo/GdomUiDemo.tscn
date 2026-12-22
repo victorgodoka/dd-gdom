@@ -36,14 +36,14 @@ theme_override_constants/separation = 16
 [node name="Status" type="Label" parent="Center/Column"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Carregando o HTML…"
+text = "Loading the HTML…"
 horizontal_alignment = 1
 
 [node name="ShowButton" type="Button" parent="Center/Column"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 4
-text = "Voltar ao Windows 7"
+text = "Back to Windows 7"
 
 [node name="GdomUi" type="Node" parent="."]
 script = ExtResource("2_webui")

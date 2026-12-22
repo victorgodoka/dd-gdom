@@ -14,7 +14,8 @@ does.
 | --- | --- |
 | Pages | The web view displays only `app://` pages. It can’t be navigated to a website. |
 | Links | `http`, `https`, and `mailto` links open in the player’s default application. Other schemes are blocked. |
-| Files | The node serves only files inside the content folder. A path with `..` returns a 404. |
+| Files | The node serves only files inside the content folder and the folders you mount. A path with `..` returns a 404. |
+| Mounted folders | The page can only read them. The node doesn’t follow a symbolic link or a junction inside one, and a page of another origin can’t read their files. |
 | Messages | On Windows, the node accepts messages only from `app://` pages. |
 | Errors | The page sees only the text and the code of a `UiError`. Other exceptions become `Internal error.` |
 | Storage | The page reads and writes only the keys of one file, named by `StoragePath`. It can’t choose a path. |
@@ -27,6 +28,7 @@ does.
 - **What your handlers do.** The addon delivers each message. Your code decides what a message may do.
 - **What the page stores.** Any script in the page can read, change, and delete each storage key. The addon
   sets no size limit.
+- **What the page reads in a mounted folder.** Any script in the page can read each file in a folder you mount.
 
 ## Your responsibilities
 
@@ -58,6 +60,17 @@ A script the page loads has the same access to the message channel as your own c
   fetched from a server.
 - If you show text that players wrote, such as a chat message or a player name, insert it with `textContent`,
   not with `innerHTML`.
+
+### Mount only what the page needs
+
+`Mount` lets the page read each file in the folder and its subfolders. Mount one folder made for the page, such
+as `user://downloads`. Don’t mount `user://` itself: it holds the storage file, the logs, and your save files.
+
+A mounted folder often holds files that came from outside the game, such as a download or a mod. Treat what the
+page reads from it as input: parse it with care, and insert text with `textContent`, not with `innerHTML`.
+
+The node keeps pages of other origins from reading mounted files. It doesn’t keep them from reading the content
+folder, and a script you load into your own page has your page’s origin.
 
 ### Choose your error texts
 

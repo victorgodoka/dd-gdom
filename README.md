@@ -26,6 +26,7 @@
   <a href="#typed-messages-with-uirouter">TypeScript</a> ·
   <a href="#export-your-game">Export</a> ·
   <a href="#tests">Tests</a> ·
+  <a href="#documentation">Docs</a> ·
   <a href="#support-gdom">Support</a>
 </p>
 
@@ -55,7 +56,7 @@ operating system’s native web view, so you ship your UI without bundling a bro
 
 The included demo recreates a Windows 7-style desktop with [7.css](https://khang-nd.github.io/7.css/).
 
-1. Open this repository in Godot and build the C# project.
+1. Download `gDOM.zip` from the [latest release](https://github.com/victorgodoka/dd-gdom/releases/latest) and extract it. Open the folder in Godot and build the C# project.
 2. Press **F5**. The demo is the main scene. If you copied `demo/` into your own project, open
    [GdomUiDemo.tscn](addons/gdom_ui/demo/GdomUiDemo.tscn) and press **F6**.
 3. Click the **Computer** icon to open the **System** window. The game sends the statistics in it once a second.
@@ -93,8 +94,8 @@ Before the node enters the tree, the property is always `false`.
 
 ## Install
 
-1. Copy [addons/gdom_ui/](addons/gdom_ui/) into the same path in your game project. Keep `demo/` and `tests/`
-   only if you plan to use them.
+1. Download `gDOM.zip` from the [latest release](https://github.com/victorgodoka/dd-gdom/releases/latest). Copy its `addons/gdom_ui/` folder into the same path in your game
+   project. Keep `demo/` only if you plan to use it.
 2. Open your game’s `.csproj`.
 3. Add `<Nullable>enable</Nullable>` to the existing `<PropertyGroup>`, unless it’s already there. The
    project file that Godot generates doesn’t include it.
@@ -254,28 +255,8 @@ for structured messages.
 | `IsPageReady` | `true` if the current page has loaded. |
 | `IsUiVisible` | `true` if the web view is visible. |
 
-### Loading, navigation, and debugging
-
-**Message queues.** If the page isn’t ready, `Post` queues the message. That includes calls you make before
-the node enters the tree. The node sends queued messages in order once the page is ready. Messages from the
-page wait until you add the first `MessageReceived` handler. `Navigate` discards messages still queued for
-the old page. If the page doesn’t define `window.__godotReceive`, it drops the message and logs a warning.
-
-**Visibility.** The node doesn’t show the web view before the first page has loaded. If you call `ShowUi`
-earlier, the web view appears when that page is ready.
-
-**Page addresses.** The node serves pages at `app://ui/`. If a path has no file extension and no file matches
-it, the node serves `StartPage`, so client-side routers such as React Router work. If a file is missing, the
-node returns a 404 and writes a warning to the Godot output.
-
-**External links.** The web view shows only `app://` pages. Links with the `http`, `https`, or `mailto` scheme
-open in the system’s default application. The web view blocks every other scheme.
-
-**Console output.** The Godot output shows `console.log`, `console.info`, `console.debug`, `console.warn`, and
-`console.error` calls with a `[web]` prefix. It also shows uncaught errors and unhandled promise rejections.
-
-**Page crashes.** If the process that renders the page stops, the node writes a warning and reloads the page.
-Messages you post during the reload wait in the queue until the page is ready.
+For message queues, page addresses, external links, console output, and page crashes, read
+[GdomUi Node: Behavior](docs/wiki/GdomUi-Node.md#behavior).
 
 ## Typed messages with UiRouter
 
@@ -369,7 +350,8 @@ download link, and the game runs without the web view.
 
 ## Tests
 
-The router files don’t use Godot, so you can run the router tests with only the .NET SDK:
+The release zip doesn’t include the tests, so clone the repository to run them. The router files don’t use
+Godot, so you only need the .NET SDK:
 
 ```sh
 dotnet test addons/gdom_ui/tests
@@ -381,18 +363,24 @@ To test the web view, run the demo scene with the self-test argument:
 godot --path . addons/gdom_ui/demo/GdomUiDemo.tscn -- --gdom-selftest
 ```
 
-The self-test logs each step with a `[demo]` prefix.
+The self-test logs each step with a `[demo]` prefix and quits the game when it finishes.
+[Demo and Tests](docs/wiki/Demo-and-Tests.md#web-view-self-test) lists the steps and the warnings to expect.
 
-1. It exchanges messages with the page.
-2. It navigates to the page with a different query string.
-3. It reloads the page.
-4. It navigates to a fragment on the same page.
-5. It tries a blocked URL.
-6. It hides the web view and shows it again.
-7. It quits the game.
+## Documentation
 
-The self-test also requests a file that doesn’t exist and a path outside the content folder. The two
-"not found" warnings in the output are expected.
+The [docs/wiki](docs/wiki/Home.md) folder holds the full documentation. GitHub Actions publishes it to the
+repository wiki.
+
+| Page | Read it to |
+| --- | --- |
+| [Installation](docs/wiki/Installation.md) | Add the addon, or use a framework build folder |
+| [Quick Start](docs/wiki/Quick-Start.md) | Get a page talking to C# |
+| [GdomUi Node](docs/wiki/GdomUi-Node.md) | Look up a property, method, event, or behavior |
+| [Typed Messages](docs/wiki/Typed-Messages.md) | Send typed requests and events |
+| [Platform Support](docs/wiki/Platform-Support.md) | Check your target platform |
+| [Exporting](docs/wiki/Exporting.md) | Ship the game |
+| [Demo and Tests](docs/wiki/Demo-and-Tests.md) | Run the demo, the router tests, or the self-test |
+| [Troubleshooting](docs/wiki/Troubleshooting.md) | Fix something that doesn’t work |
 
 ## Support gDOM
 

@@ -10,7 +10,8 @@ namespace Gdom.Demo;
 /// </summary>
 /// <remarks>
 /// Run the scene with <c>-- --gdom-selftest</c> to exercise the addon without input: the page reports what it
-/// could fetch, confirms every message it gets, the view is hidden and shown again, and the game quits.
+/// could fetch, store and get refused, confirms every message it gets, the view is hidden and shown again, and
+/// the game quits. The page's source is <c>demo/src/app.ts</c>.
 /// </remarks>
 public partial class GdomUiDemo : Control
 {
@@ -40,6 +41,11 @@ public partial class GdomUiDemo : Control
     /// <summary>
     /// Registers the message handlers, wires the "back" button and starts the once-a-second event.
     /// </summary>
+    /// <remarks>
+    /// One message is posted before the page exists, to show that <see cref="GdomUi"/> keeps it until the page
+    /// is ready. In self-test mode the router is created a second late, to check that <see cref="GdomUi"/>
+    /// also keeps the page's messages until someone listens.
+    /// </remarks>
     public override void _Ready()
     {
         _webUi = GetNode<GdomUi>("GdomUi");
@@ -47,12 +53,10 @@ public partial class GdomUiDemo : Control
         _webUi.PageReady += () => Log($"page ready, supported={_webUi.IsSupported}, visible={_webUi.IsUiVisible}");
         GetNode<Button>("%ShowButton").Pressed += _webUi.ShowUi;
 
-        // Sent before the page exists: GdomUi keeps it until the page is ready.
         _webUi.Post(JsonSerializer.Serialize(new { type = "queued", payload = new { sentBeforeReady = true } }));
 
         if (_selfTest)
         {
-            // Listening late checks that GdomUi keeps the page's messages until someone does.
             GetTree().CreateTimer(1.0).Timeout += Listen;
             return;
         }
@@ -96,6 +100,7 @@ public partial class GdomUiDemo : Control
         _router.On<JsonElement>("selftest", results =>
         {
             Log($"page → selftest: {results.GetRawText()}");
+            Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.A, Pressed = true });
             _router.Emit("echo", new { text = "Hello from Godot ✓" });
             return null;
         });

@@ -67,9 +67,9 @@ The included demo recreates a Windows 7-style desktop with [7.css](https://khang
 <details>
 <summary>Can’t see or interact with the demo in the Godot editor?</summary>
 
-On macOS and Linux, the embedded game window may hide the web view or prevent it from receiving input.
-Check the Godot output for a warning, turn off **Embed Game on Next Play** in the **Game** dock, and run
-the scene again. Windows supports the embedded game window.
+On macOS, the node creates no web view in the embedded game window. On Linux, the embedded window may hide
+the web view or prevent it from receiving input. Check the Godot output for a warning, turn off
+**Embed Game on Next Play** in the **Game** dock, and run the scene again. Windows supports the embedded game window.
 
 </details>
 

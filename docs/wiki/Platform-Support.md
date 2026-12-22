@@ -103,17 +103,31 @@ Godot can run the game inside the editor, in the **Game** dock.
 | Platform | Embedded game window |
 | --- | --- |
 | Windows | Works |
-| macOS, Linux | The web view may not appear, or may not receive input |
+| macOS | The node creates no web view and the UI is off |
+| Linux | The web view may not appear, or may not receive input |
 
-On macOS and Linux, the node writes this warning when the game runs embedded:
+On macOS, the embedded game has no native window to hold the web view. The node raises no error. It creates no
+web view, the rest of the game runs, and the node writes this warning:
+
+```
+GdomUi: the game is embedded in the editor, where macOS gives it no native window to hold the web view, so
+the UI is disabled. Turn off 'Embed Game on Next Play' in the Game dock and run again.
+```
+
+On Linux, the node still tries to create the web view and writes this warning:
 
 ```
 GdomUi: the game is embedded in the editor, where the native web view may not appear or get input.
 Turn off 'Embed Game on Next Play' in the Game dock to use it.
 ```
 
-Turn off **Embed Game on Next Play** in the **Game** dock and run the scene again. The game then opens in its
+Turn the embedded window off in one of these two ways, then run the scene again. The game then opens in its
 own window.
+
+- **For every project:** open **Editor Settings**, go to **Run > Window Placement**, and set
+  **Game Embed Mode** to **Disabled**.
+- **For this project:** leave **Game Embed Mode** on **Use Per-Project Configuration**, open the three-dot menu
+  of the **Game** dock, and turn off **Embed Game on Next Play**.
 
 ## Feature summary
 
@@ -122,7 +136,7 @@ own window.
 | Pages, messages, navigation | Yes | Yes | Yes |
 | Transparent background | Yes | Yes | No |
 | Web inspector in debug builds | Yes | Yes | Yes |
-| Embedded game window in the editor | Unreliable | Yes | Unreliable |
+| Embedded game window in the editor | No | Yes | Unreliable |
 | Web frames (`<iframe>` to a website) | Yes | Yes | No |
 | [Storage](Storage.md) and [structured errors](Errors.md) | Yes | Yes | Yes |
 | [Gamepad forwarding](Gamepad.md) | Yes | Yes | Yes |

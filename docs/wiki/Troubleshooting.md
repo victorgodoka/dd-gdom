@@ -46,8 +46,9 @@ and not in `web/dist`. See [Installation](Installation.md#step-3-create-the-cont
 
 ### The web view doesn’t appear in the editor
 
-On macOS and Linux, the embedded game window may hide the web view or block its input. Turn off
-**Embed Game on Next Play** in the **Game** dock and run the scene again.
+On macOS, the node creates no web view when the game runs in the editor’s embedded game window. On Linux, the
+embedded window may hide the web view or block its input. Turn off **Embed Game on Next Play** in the **Game**
+dock and run the scene again. See [Platform Support](Platform-Support.md#the-embedded-game-window).
 
 ### The web view doesn’t appear at all
 

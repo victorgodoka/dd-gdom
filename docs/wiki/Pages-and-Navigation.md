@@ -144,6 +144,10 @@ If a path has no file extension and no file matches it, the node serves the star
 `app://ui/settings/audio` returns `index.html`, and your client-side router reads the path and shows the right
 screen. React Router, Vue Router, and similar libraries work without extra setup.
 
+A hash router keeps the screen in the fragment, as in `index.html#/settings`. Use one when the game changes
+screens: `Navigate("index.html#/settings")` changes only the fragment, so the page doesn’t reload. See
+[Using a Framework](Using-a-Framework.md#client-side-routing).
+
 A path with an extension, such as `missing.png`, gets no such treatment. It returns a 404.
 
 ## Missing files

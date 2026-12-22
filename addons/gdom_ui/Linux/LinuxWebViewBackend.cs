@@ -35,7 +35,9 @@ internal sealed unsafe partial class LinuxWebViewBackend : IWebViewBackend
     private const int DecisionNewWindow = 1;
     private const int RevertToParent = 2;
 
-    // The app:// handler is registered once for every view, so it finds its backend by view.
+    /// <summary>
+    /// Backends by view. The <c>app://</c> handler is registered once for every view, so it finds its backend here.
+    /// </summary>
     private static readonly Dictionary<IntPtr, LinuxWebViewBackend> Views = new();
     private static bool _initialized;
 
@@ -71,6 +73,10 @@ internal sealed unsafe partial class LinuxWebViewBackend : IWebViewBackend
     /// <summary>
     /// Creates the web view, hidden, inside the given window.
     /// </summary>
+    /// <remarks>
+    /// The view lives in a GTK popup window: it has no frame and the window manager leaves it alone, so it can
+    /// live inside Godot's window.
+    /// </remarks>
     /// <param name="options">The window handle, bridge script and content resolver.</param>
     /// <exception cref="InvalidOperationException">GTK could not start, or the window handle is not an X11 window.</exception>
     /// <exception cref="DllNotFoundException">GTK 3 or WebKitGTK 4.1 is not installed.</exception>
@@ -103,7 +109,6 @@ internal sealed unsafe partial class LinuxWebViewBackend : IWebViewBackend
         Connect(_view, "decide-policy", (IntPtr)(delegate* unmanaged<IntPtr, IntPtr, int, IntPtr, int>)&OnDecidePolicy, self);
         Connect(_view, "web-process-terminated", (IntPtr)(delegate* unmanaged<IntPtr, int, IntPtr, void>)&OnProcessTerminated, self);
 
-        // A popup window has no frame and is left alone by the window manager, so it can live inside Godot's.
         _window = gtk_window_new(GtkWindowPopup);
         gtk_container_add(_window, _view);
         gtk_widget_show(_view);
@@ -152,9 +157,11 @@ internal sealed unsafe partial class LinuxWebViewBackend : IWebViewBackend
     }
 
     /// <inheritdoc/>
+    /// <remarks>
+    /// Godot counts pixels; GTK counts units of its scale factor, so the size is divided by it.
+    /// </remarks>
     public void Resize(int width, int height)
     {
-        // Godot counts pixels; GTK counts units of its scale factor.
         var scale = Math.Max(1, gtk_widget_get_scale_factor(_window));
         gtk_window_resize(_window, Math.Max(1, width / scale), Math.Max(1, height / scale));
     }
@@ -175,6 +182,10 @@ internal sealed unsafe partial class LinuxWebViewBackend : IWebViewBackend
     /// <summary>
     /// Starts GTK on X11, registers the <c>app://</c> scheme and begins handling GTK events every frame, once.
     /// </summary>
+    /// <remarks>
+    /// GTK is told not to set the locale: it would otherwise switch the process to the user's locale, which
+    /// changes how Godot parses numbers.
+    /// </remarks>
     /// <exception cref="InvalidOperationException">GTK could not open the display.</exception>
     private static void EnsureInitialized()
     {
@@ -182,7 +193,6 @@ internal sealed unsafe partial class LinuxWebViewBackend : IWebViewBackend
             return;
 
         gdk_set_allowed_backends("x11");
-        // GTK would otherwise switch the process to the user's locale, which changes how Godot parses numbers.
         gtk_disable_setlocale();
         if (gtk_init_check(IntPtr.Zero, IntPtr.Zero) == 0)
             throw new InvalidOperationException("GTK could not open the X11 display.");
@@ -200,9 +210,11 @@ internal sealed unsafe partial class LinuxWebViewBackend : IWebViewBackend
     /// <summary>
     /// Handles the GTK events that are waiting, without blocking the frame.
     /// </summary>
+    /// <remarks>
+    /// At most 64 events are handled a frame. Raise the limit if the page ever falls behind the game.
+    /// </remarks>
     private static void Pump()
     {
-        // ponytail: at most 64 events a frame; raise it if the page ever feels behind the game.
         for (var handled = 0; handled < 64 && g_main_context_iteration(IntPtr.Zero, 0) != 0; handled++)
         {
         }
@@ -303,6 +315,10 @@ internal sealed unsafe partial class LinuxWebViewBackend : IWebViewBackend
     /// <summary>
     /// Keeps the view on <c>app://</c> and sends web links to the system browser.
     /// </summary>
+    /// <remarks>
+    /// Frames are held to <c>app://</c> too, because this API does not tell them apart from the main frame.
+    /// Allow them here if a page ever needs web iframes.
+    /// </remarks>
     /// <returns>1 when the navigation was refused here, 0 to let WebKit go on.</returns>
     [UnmanagedCallersOnly]
     private static int OnDecidePolicy(IntPtr view, IntPtr decision, int type, IntPtr data)
@@ -314,7 +330,6 @@ internal sealed unsafe partial class LinuxWebViewBackend : IWebViewBackend
             var request = webkit_navigation_action_get_request(webkit_navigation_policy_decision_get_navigation_action(decision));
             var uri = Marshal.PtrToStringUTF8(webkit_uri_request_get_uri(request)) ?? string.Empty;
             var scheme = uri.Split(':')[0].ToLowerInvariant();
-            // ponytail: frames are held to app:// too, since this API does not tell them apart; allow them here if a page needs web iframes.
             if (type != DecisionNewWindow && scheme is Scheme or "about")
                 return 0;
 

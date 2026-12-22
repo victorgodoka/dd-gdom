@@ -182,9 +182,11 @@ internal sealed unsafe class MacWebViewBackend : IWebViewBackend
     }
 
     /// <inheritdoc/>
+    /// <remarks>
+    /// Does nothing: the view resizes with the window through its autoresizing mask.
+    /// </remarks>
     public void Resize(int width, int height)
     {
-        // The view resizes with the window through its autoresizing mask.
     }
 
     /// <summary>

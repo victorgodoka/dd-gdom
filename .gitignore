@@ -67,3 +67,6 @@ Desktop.ini
 *.swp
 *.tmp
 
+
+# Generated API documentation (TypeDoc and Doxygen)
+/docs/api/

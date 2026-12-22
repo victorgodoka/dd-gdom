@@ -1,0 +1,24 @@
+# Doxygen configuration for the gDOM C# API. Run `doxygen` from the repository root.
+# The sources use C# XML documentation comments, which Doxygen reads as they are.
+
+PROJECT_NAME           = "gDOM"
+PROJECT_BRIEF          = "HTML, CSS and JavaScript UIs for Godot 4 .NET"
+OUTPUT_DIRECTORY       = docs/api/csharp
+
+INPUT                  = addons/gdom_ui
+FILE_PATTERNS          = *.cs
+RECURSIVE              = YES
+EXCLUDE_PATTERNS       = */bin/* */obj/* */tests/* */demo/*
+
+# Internal types (the platform backends) are documented; private members are not.
+EXTRACT_PACKAGE        = YES
+EXTRACT_PRIVATE        = NO
+EXTRACT_STATIC         = YES
+
+# The Windows backend is compiled only when this symbol is defined.
+PREDEFINED             = GODOT_WINDOWS
+
+GENERATE_HTML          = YES
+GENERATE_LATEX         = NO
+WARN_IF_UNDOCUMENTED   = YES
+QUIET                  = YES

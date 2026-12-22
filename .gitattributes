@@ -1,2 +1,12 @@
 # Normalize EOL for all files that Git considers text files.
 * text=auto eol=lf
+
+# Left out of the release zip (git archive), which holds only what the Godot project needs.
+.editorconfig export-ignore
+.gitattributes export-ignore
+.gitignore export-ignore
+.github export-ignore
+README.md export-ignore
+addons/gdom_ui/tests export-ignore
+docs/* export-ignore
+docs/7.css.LICENSE -export-ignore

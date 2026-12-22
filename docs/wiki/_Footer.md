@@ -1,0 +1,1 @@
+gDOM is MIT licensed. The source of these pages is [`docs/wiki`](https://github.com/victorgodoka/dd-gdom/tree/main/docs/wiki) in the repository. To change a page, open a pull request there. Each publish overwrites edits made in the wiki.

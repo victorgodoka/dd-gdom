@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using Godot;
 
-namespace GodotWebUi.MacOS;
+namespace Gdom.MacOS;
 
 /// <summary>
 /// A <c>WKWebView</c> added as a subview of the Godot window's content view, resized with it.
@@ -122,7 +122,7 @@ internal sealed unsafe class MacWebViewBackend : IWebViewBackend
             if (ObjC.RespondsTo(_webView, "_setDrawsBackground:") || ObjC.RespondsTo(_webView, "setDrawsBackground:"))
                 ObjC.Send(_webView, "setValue:forKey:", ObjC.Bool(false), ObjC.String("drawsBackground"));
             else
-                GD.PushWarning("WebUi: this macOS version cannot make the web view transparent.");
+                GD.PushWarning("GdomUi: this macOS version cannot make the web view transparent.");
         }
         if (options.DeveloperTools && inspectable)
             ObjC.SendBool(_webView, "setInspectable:", true);
@@ -225,19 +225,19 @@ internal sealed unsafe class MacWebViewBackend : IWebViewBackend
     private static void EnsureClasses()
     {
         _messageHandlerClass = ObjC.DefineClass(
-            "GodotWebUiMessageHandler",
+            "GdomMessageHandler",
             "WKScriptMessageHandler",
             ("userContentController:didReceiveScriptMessage:",
                 (IntPtr)(delegate* unmanaged<IntPtr, IntPtr, IntPtr, IntPtr, void>)&OnScriptMessage, "v@:@@"));
         _schemeHandlerClass = ObjC.DefineClass(
-            "GodotWebUiSchemeHandler",
+            "GdomSchemeHandler",
             "WKURLSchemeHandler",
             ("webView:startURLSchemeTask:",
                 (IntPtr)(delegate* unmanaged<IntPtr, IntPtr, IntPtr, IntPtr, void>)&OnStartSchemeTask, "v@:@@"),
             ("webView:stopURLSchemeTask:",
                 (IntPtr)(delegate* unmanaged<IntPtr, IntPtr, IntPtr, IntPtr, void>)&OnStopSchemeTask, "v@:@@"));
         _navigationDelegateClass = ObjC.DefineClass(
-            "GodotWebUiNavigationDelegate",
+            "GdomNavigationDelegate",
             "WKNavigationDelegate",
             ("webView:decidePolicyForNavigationAction:decisionHandler:",
                 (IntPtr)(delegate* unmanaged<IntPtr, IntPtr, IntPtr, IntPtr, IntPtr, void>)&OnDecidePolicy, "v@:@@@?"),
@@ -266,7 +266,7 @@ internal sealed unsafe class MacWebViewBackend : IWebViewBackend
         }
         catch (Exception exception)
         {
-            GD.PushError($"WebUi: failed to handle {what}: {exception}");
+            GD.PushError($"GdomUi: failed to handle {what}: {exception}");
         }
     }
 
@@ -313,7 +313,7 @@ internal sealed unsafe class MacWebViewBackend : IWebViewBackend
         {
             if (!Instances.TryGetValue(self, out var backend))
             {
-                ObjC.Send(task, "didFailWithError:", ObjC.Error("WebUi", -1));
+                ObjC.Send(task, "didFailWithError:", ObjC.Error("GdomUi", -1));
                 return;
             }
 
@@ -325,7 +325,7 @@ internal sealed unsafe class MacWebViewBackend : IWebViewBackend
             }
             catch (Exception exception)
             {
-                GD.PushError($"WebUi: failed to serve {ObjC.ToManagedString(ObjC.Send(url, "absoluteString"))}: {exception}");
+                GD.PushError($"GdomUi: failed to serve {ObjC.ToManagedString(ObjC.Send(url, "absoluteString"))}: {exception}");
                 content = new WebContent(500, "text/plain; charset=utf-8", "Internal error"u8.ToArray());
             }
 
@@ -345,7 +345,7 @@ internal sealed unsafe class MacWebViewBackend : IWebViewBackend
         }
         catch (Exception exception)
         {
-            GD.PushError($"WebUi: failed to answer a request: {exception}");
+            GD.PushError($"GdomUi: failed to answer a request: {exception}");
         }
     }
 
@@ -387,7 +387,7 @@ internal sealed unsafe class MacWebViewBackend : IWebViewBackend
         }
         catch (Exception exception)
         {
-            GD.PushError($"WebUi: failed to check a navigation: {exception}");
+            GD.PushError($"GdomUi: failed to check a navigation: {exception}");
         }
         ObjC.InvokeBlock(decisionHandler, policy);
     }

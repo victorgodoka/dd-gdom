@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text.Json;
 
-namespace GodotWebUi;
+namespace Gdom;
 
 /// <summary>
 /// Dispatches messages from the page to the handler registered for their type, and sends replies and events back.

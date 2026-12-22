@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using Xunit;
 
-namespace GodotWebUi.Tests;
+namespace Gdom.Tests;
 
 /// <summary>
 /// Behaviour of <see cref="UiRouter"/>.

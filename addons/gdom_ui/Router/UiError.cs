@@ -1,6 +1,6 @@
 using System;
 
-namespace GodotWebUi;
+namespace Gdom;
 
 /// <summary>
 /// A failure whose message is safe to show to the page as the reply error.

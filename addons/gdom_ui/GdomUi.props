@@ -1,21 +1,21 @@
 <Project>
 
   <!--
-    Import from the game's .csproj:  <Import Project="addons/web_ui/WebUi.props" />
-    Set WebUiContentDir before the import when the built front end is not in ui/.
+    Import from the game's .csproj:  <Import Project="addons/gdom_ui/GdomUi.props" />
+    Set GdomUiContentDir before the import when the built front end is not in ui/.
   -->
   <PropertyGroup>
-    <WebUiContentDir Condition="'$(WebUiContentDir)' == ''">ui</WebUiContentDir>
+    <GdomUiContentDir Condition="'$(GdomUiContentDir)' == ''">ui</GdomUiContentDir>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
     <!-- The addon's own tests are a separate project. -->
     <Compile Remove="$(MSBuildThisFileDirectory)tests/**" />
-    <EmbeddedResource Include="$(MSBuildThisFileDirectory)bridge.js" LogicalName="WebUi.bridge.js" />
-    <!-- Exported games do not contain raw web files, so WebUi reads them from the assembly. -->
-    <EmbeddedResource Include="$(WebUiContentDir)/**/*" Exclude="$(WebUiContentDir)/.gdignore"
-                      LogicalName="WebUi:res://$(WebUiContentDir)/$([System.String]::Copy('%(RecursiveDir)').Replace('\', '/'))%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)bridge.js" LogicalName="GdomUi.bridge.js" />
+    <!-- Exported games do not contain raw web files, so GdomUi reads them from the assembly. -->
+    <EmbeddedResource Include="$(GdomUiContentDir)/**/*" Exclude="$(GdomUiContentDir)/.gdignore"
+                      LogicalName="GdomUi:res://$(GdomUiContentDir)/$([System.String]::Copy('%(RecursiveDir)').Replace('\', '/'))%(Filename)%(Extension)" />
   </ItemGroup>
 
   <!--

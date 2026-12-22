@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 
-namespace GodotWebUi.MacOS;
+namespace Gdom.MacOS;
 
 /// <summary>
 /// A rectangle in AppKit points, laid out like <c>CGRect</c>.

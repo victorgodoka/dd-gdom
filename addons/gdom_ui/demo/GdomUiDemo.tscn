@@ -1,9 +1,9 @@
 [gd_scene load_steps=3 format=3]
 
-[ext_resource type="Script" path="res://addons/web_ui/demo/WebUiDemo.cs" id="1_demo"]
-[ext_resource type="Script" path="res://addons/web_ui/WebUi.cs" id="2_webui"]
+[ext_resource type="Script" path="res://addons/gdom_ui/demo/GdomUiDemo.cs" id="1_demo"]
+[ext_resource type="Script" path="res://addons/gdom_ui/GdomUi.cs" id="2_webui"]
 
-[node name="WebUiDemo" type="Control"]
+[node name="GdomUiDemo" type="Control"]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -45,6 +45,6 @@ layout_mode = 2
 size_flags_horizontal = 4
 text = "Voltar ao Windows 7"
 
-[node name="WebUi" type="Node" parent="."]
+[node name="GdomUi" type="Node" parent="."]
 script = ExtResource("2_webui")
-ContentRoot = "res://addons/web_ui/demo/www"
+ContentRoot = "res://addons/gdom_ui/demo/www"

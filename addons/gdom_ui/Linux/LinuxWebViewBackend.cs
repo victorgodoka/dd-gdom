@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using Godot;
 
-namespace GodotWebUi.Linux;
+namespace Gdom.Linux;
 
 /// <summary>
 /// A WebKitGTK view in a borderless GTK window that is reparented into the Godot window. X11 only.
@@ -79,7 +79,7 @@ internal sealed unsafe partial class LinuxWebViewBackend : IWebViewBackend
         _options = options;
         EnsureInitialized();
         if (options.TransparentBackground)
-            GD.PushWarning("WebUi: a transparent background is not available on Linux.");
+            GD.PushWarning("GdomUi: a transparent background is not available on Linux.");
 
         _self = GCHandle.Alloc(this);
         var self = GCHandle.ToIntPtr(_self);
@@ -245,7 +245,7 @@ internal sealed unsafe partial class LinuxWebViewBackend : IWebViewBackend
         }
         catch (Exception exception)
         {
-            GD.PushError($"WebUi: failed to handle {what}: {exception}");
+            GD.PushError($"GdomUi: failed to handle {what}: {exception}");
         }
     }
 
@@ -325,7 +325,7 @@ internal sealed unsafe partial class LinuxWebViewBackend : IWebViewBackend
         }
         catch (Exception exception)
         {
-            GD.PushError($"WebUi: failed to check a navigation: {exception}");
+            GD.PushError($"GdomUi: failed to check a navigation: {exception}");
             return 0;
         }
     }
@@ -348,7 +348,7 @@ internal sealed unsafe partial class LinuxWebViewBackend : IWebViewBackend
                 }
                 catch (Exception exception)
                 {
-                    GD.PushError($"WebUi: failed to serve {path}: {exception}");
+                    GD.PushError($"GdomUi: failed to serve {path}: {exception}");
                     content = new WebContent(500, "text/plain; charset=utf-8", "Internal error"u8.ToArray());
                 }
             }
@@ -368,7 +368,7 @@ internal sealed unsafe partial class LinuxWebViewBackend : IWebViewBackend
         }
         catch (Exception exception)
         {
-            GD.PushError($"WebUi: failed to answer a request: {exception}");
+            GD.PushError($"GdomUi: failed to answer a request: {exception}");
         }
     }
 

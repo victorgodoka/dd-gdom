@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace GodotWebUi;
+namespace Gdom;
 
 /// <summary>
 /// The JSON shape of every message exchanged with the page.

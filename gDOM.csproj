@@ -3,10 +3,10 @@
     <TargetFramework>net10.0</TargetFramework>
     <TargetFramework Condition=" '$(GodotTargetPlatform)' == 'android' ">net10.0</TargetFramework>
     <EnableDynamicLoading>true</EnableDynamicLoading>
-    <RootNamespace>ddhtmlgodotui</RootNamespace>
+    <RootNamespace>gDOM</RootNamespace>
     <Nullable>enable</Nullable>
     <!-- This repo's only pages are the demo's, so exports embed those. -->
-    <WebUiContentDir>addons/web_ui/demo/www</WebUiContentDir>
+    <GdomUiContentDir>addons/gdom_ui/demo/www</GdomUiContentDir>
   </PropertyGroup>
-  <Import Project="addons/web_ui/WebUi.props" />
+  <Import Project="addons/gdom_ui/GdomUi.props" />
 </Project>

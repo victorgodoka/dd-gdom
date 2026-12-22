@@ -1,6 +1,6 @@
 using System;
 
-namespace GodotWebUi;
+namespace Gdom;
 
 /// <summary>
 /// A file served to the page through the <c>app://</c> scheme.

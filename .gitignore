@@ -2,7 +2,7 @@
 .godot/
 *.translation
 addons/*
-!addons/web_ui/
+!addons/gdom_ui/
 .agents
 .claude
 skills-lock.json

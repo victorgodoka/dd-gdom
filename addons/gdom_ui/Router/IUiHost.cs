@@ -1,10 +1,10 @@
 using System;
 
-namespace GodotWebUi;
+namespace Gdom;
 
 /// <summary>
 /// The surface that shows the HTML navigation and carries raw messages to and from it.
-/// Implemented by <see cref="WebUi"/>; tests can pass a fake to <see cref="UiRouter"/> instead.
+/// Implemented by <see cref="GdomUi"/>; tests can pass a fake to <see cref="UiRouter"/> instead.
 /// </summary>
 public interface IUiHost
 {

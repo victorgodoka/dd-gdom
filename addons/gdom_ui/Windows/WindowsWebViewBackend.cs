@@ -7,7 +7,7 @@ using System.Runtime.Versioning;
 using Godot;
 using Microsoft.Web.WebView2.Core;
 
-namespace GodotWebUi.Windows;
+namespace Gdom.Windows;
 
 /// <summary>
 /// A WebView2 control hosted as a child of the Godot window.
@@ -116,7 +116,7 @@ internal sealed partial class WindowsWebViewBackend : IWebViewBackend
 	{
 		try
 		{
-			// WebView2Loader.dll is copied next to the game's assembly by WebUi.props.
+			// WebView2Loader.dll is copied next to the game's assembly by GdomUi.props.
 			var assemblyFolder = Path.GetDirectoryName(typeof(WindowsWebViewBackend).Assembly.Location);
 			var architecture = RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant();
 			CoreWebView2Environment.SetLoaderDllFolderPath(
@@ -175,11 +175,11 @@ internal sealed partial class WindowsWebViewBackend : IWebViewBackend
 		}
 		catch (WebView2RuntimeNotFoundException)
 		{
-			GD.PushError("WebUi: the WebView2 Runtime is not installed. Get it from https://developer.microsoft.com/microsoft-edge/webview2/.");
+			GD.PushError("GdomUi: the WebView2 Runtime is not installed. Get it from https://developer.microsoft.com/microsoft-edge/webview2/.");
 		}
 		catch (Exception exception)
 		{
-			GD.PushError($"WebUi: could not create the web view: {exception}");
+			GD.PushError($"GdomUi: could not create the web view: {exception}");
 		}
 	}
 
@@ -198,7 +198,7 @@ internal sealed partial class WindowsWebViewBackend : IWebViewBackend
 		}
 		catch (Exception exception)
 		{
-			GD.PushError($"WebUi: failed to serve {uri}: {exception}");
+			GD.PushError($"GdomUi: failed to serve {uri}: {exception}");
 			content = new WebContent(500, "text/plain; charset=utf-8", "Internal error"u8.ToArray());
 		}
 

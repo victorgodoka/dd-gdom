@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text.Json;
 
-namespace GodotWebUi.Tests;
+namespace Gdom.Tests;
 
 /// <summary>
 /// An <see cref="IUiHost"/> that records what the game posts and lets tests play the page.

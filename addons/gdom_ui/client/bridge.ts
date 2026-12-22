@@ -1,5 +1,5 @@
 /**
- * Page-side client for the `web_ui` addon's `UiRouter`: typed requests, replies and events.
+ * Page-side client for the `gdom_ui` addon's `UiRouter`: typed requests, replies and events.
  * Copy or import this file from your front end; it has no dependencies.
  */
 
@@ -13,9 +13,9 @@ export interface Envelope {
 
 declare global {
   interface Window {
-    /** Injected by the `web_ui` addon when the page runs inside the game. */
+    /** Injected by the `gdom_ui` addon when the page runs inside the game. */
     godotHost?: { post(json: string): void };
-    /** Called by the `web_ui` addon to deliver a message to the page. */
+    /** Called by the `gdom_ui` addon to deliver a message to the page. */
     __godotReceive?: (json: string) => void;
   }
 }

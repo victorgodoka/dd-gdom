@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 
-namespace GodotWebUi;
+namespace Gdom;
 
 /// <summary>
 /// Maps file extensions to the <c>Content-Type</c> served for them.

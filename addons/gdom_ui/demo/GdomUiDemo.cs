@@ -2,21 +2,21 @@ using System.Linq;
 using System.Text.Json;
 using Godot;
 
-namespace GodotWebUi.Demo;
+namespace Gdom.Demo;
 
 /// <summary>
-/// Demonstrates <see cref="WebUi"/> and <see cref="UiRouter"/>: a Windows 7 style desktop made in HTML that
+/// Demonstrates <see cref="GdomUi"/> and <see cref="UiRouter"/>: a Windows 7 style desktop made in HTML that
 /// sends requests to the game, gets replies and events back, and hands the screen over to the game.
 /// </summary>
 /// <remarks>
-/// Run the scene with <c>-- --webui-selftest</c> to exercise the addon without input: the page reports what it
+/// Run the scene with <c>-- --gdom-selftest</c> to exercise the addon without input: the page reports what it
 /// could fetch, confirms every message it gets, the view is hidden and shown again, and the game quits.
 /// </remarks>
-public partial class WebUiDemo : Control
+public partial class GdomUiDemo : Control
 {
-    private const string SelfTestArgument = "--webui-selftest";
+    private const string SelfTestArgument = "--gdom-selftest";
 
-    private WebUi _webUi = null!;
+    private GdomUi _webUi = null!;
     private UiRouter _router = null!;
     private Label _status = null!;
     private bool _selfTest;
@@ -28,13 +28,13 @@ public partial class WebUiDemo : Control
     private sealed record Ping(string Text);
 
     /// <summary>
-    /// Switches the page to self-test mode before <see cref="WebUi"/> loads it.
+    /// Switches the page to self-test mode before <see cref="GdomUi"/> loads it.
     /// </summary>
     public override void _EnterTree()
     {
         _selfTest = OS.GetCmdlineUserArgs().Contains(SelfTestArgument);
         if (_selfTest)
-            GetNode<WebUi>("WebUi").StartPage = "index.html?selftest";
+            GetNode<GdomUi>("GdomUi").StartPage = "index.html?selftest";
     }
 
     /// <summary>
@@ -42,17 +42,17 @@ public partial class WebUiDemo : Control
     /// </summary>
     public override void _Ready()
     {
-        _webUi = GetNode<WebUi>("WebUi");
+        _webUi = GetNode<GdomUi>("GdomUi");
         _status = GetNode<Label>("%Status");
         _webUi.PageReady += () => Log($"page ready, supported={_webUi.IsSupported}, visible={_webUi.IsUiVisible}");
         GetNode<Button>("%ShowButton").Pressed += _webUi.ShowUi;
 
-        // Sent before the page exists: WebUi keeps it until the page is ready.
+        // Sent before the page exists: GdomUi keeps it until the page is ready.
         _webUi.Post(JsonSerializer.Serialize(new { type = "queued", payload = new { sentBeforeReady = true } }));
 
         if (_selfTest)
         {
-            // Listening late checks that WebUi keeps the page's messages until someone does.
+            // Listening late checks that GdomUi keeps the page's messages until someone does.
             GetTree().CreateTimer(1.0).Timeout += Listen;
             return;
         }

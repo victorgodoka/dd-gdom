@@ -10,8 +10,8 @@ config_version=5
 
 [application]
 
-config/name="dd-html-godot-ui"
-run/main_scene="res://addons/web_ui/demo/WebUiDemo.tscn"
+config/name="gDOM"
+run/main_scene="res://addons/gdom_ui/demo/GdomUiDemo.tscn"
 config/features=PackedStringArray("4.8", "C#", "Forward Plus")
 config/icon="res://icon.svg"
 
@@ -22,7 +22,7 @@ window/stretch/aspect="expand"
 
 [dotnet]
 
-project/assembly_name="dd-html-godot-ui"
+project/assembly_name="gDOM"
 
 [gui]
 

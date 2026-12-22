@@ -1,6 +1,6 @@
 ﻿Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio 2012
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "dd-html-godot-ui", "dd-html-godot-ui.csproj", "{BC5C811B-6B04-4312-A46D-B1812D75F993}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "gDOM", "gDOM.csproj", "{BC5C811B-6B04-4312-A46D-B1812D75F993}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

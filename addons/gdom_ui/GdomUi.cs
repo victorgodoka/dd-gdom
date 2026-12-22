@@ -5,9 +5,9 @@ using System.Linq;
 using System.Reflection;
 using System.Text.Json;
 using Godot;
-using GodotWebUi.MacOS;
+using Gdom.MacOS;
 
-namespace GodotWebUi;
+namespace Gdom;
 
 /// <summary>
 /// Shows an HTML interface in a native web view laid over the game window and carries raw string messages
@@ -23,7 +23,7 @@ namespace GodotWebUi;
 /// </para>
 /// <para>
 /// Exported games do not contain raw web files, so each file is looked up first under <see cref="ContentRoot"/>
-/// and then as an assembly resource named <c>WebUi:</c> followed by its <c>res://</c> path, which the
+/// and then as an assembly resource named <c>GdomUi:</c> followed by its <c>res://</c> path, which the
 /// project's <c>.csproj</c> embeds from the built front end.
 /// </para>
 /// <para>
@@ -34,7 +34,7 @@ namespace GodotWebUi;
 /// </para>
 /// </remarks>
 [GlobalClass]
-public partial class WebUi : Node, IUiHost
+public partial class GdomUi : Node, IUiHost
 {
 	/// <summary>
 	/// The origin pages are served from.
@@ -44,9 +44,9 @@ public partial class WebUi : Node, IUiHost
 	/// <summary>
 	/// The prefix of assembly resource names that hold web files for exported games.
 	/// </summary>
-	public const string EmbeddedResourcePrefix = "WebUi:";
+	public const string EmbeddedResourcePrefix = "GdomUi:";
 
-	private const string BridgeResourceName = "WebUi.bridge.js";
+	private const string BridgeResourceName = "GdomUi.bridge.js";
 
 	private readonly List<string> _queuedScripts = new();
 	private readonly List<string> _pendingIncoming = new();
@@ -236,7 +236,7 @@ public partial class WebUi : Node, IUiHost
 	{
 		if (_unsupported)
 			return;
-		var script = $"window.__godotReceive ? window.__godotReceive({JsonSerializer.Serialize(text)}) : console.warn('WebUi: the page has no window.__godotReceive; a message was dropped.');";
+		var script = $"window.__godotReceive ? window.__godotReceive({JsonSerializer.Serialize(text)}) : console.warn('GdomUi: the page has no window.__godotReceive; a message was dropped.');";
 		if (_backend is not null && IsPageReady)
 			_backend.EvaluateJavaScript(script);
 		else
@@ -265,12 +265,12 @@ public partial class WebUi : Node, IUiHost
 			return null;
 		if (!OperatingSystem.IsMacOS() && !windows && !linux)
 		{
-			GD.PushWarning($"WebUi: native web views are not supported on {OS.GetName()} ({DisplayServer.GetName()}).");
+			GD.PushWarning($"GdomUi: native web views are not supported on {OS.GetName()} ({DisplayServer.GetName()}).");
 			return null;
 		}
 		// On Windows the view works inside the editor's embedded game window.
 		if (Engine.IsEmbeddedInEditor() && !windows)
-			GD.PushWarning("WebUi: the game is embedded in the editor, where the native web view may not appear or get input. Turn off 'Embed Game on Next Play' in the Game dock to use it.");
+			GD.PushWarning("GdomUi: the game is embedded in the editor, where the native web view may not appear or get input. Turn off 'Embed Game on Next Play' in the Game dock to use it.");
 
 		try
 		{
@@ -291,7 +291,7 @@ public partial class WebUi : Node, IUiHost
 		}
 		catch (Exception exception)
 		{
-			GD.PushError($"WebUi: could not create the web view: {exception.Message}");
+			GD.PushError($"GdomUi: could not create the web view: {exception.Message}");
 		}
 		return null;
 	}
@@ -396,7 +396,7 @@ public partial class WebUi : Node, IUiHost
 	/// </summary>
 	private void OnContentProcessTerminated()
 	{
-		GD.PushWarning("WebUi: the page's process stopped; reloading it.");
+		GD.PushWarning("GdomUi: the page's process stopped; reloading it.");
 		IsPageReady = false;
 		_documentReady = false;
 		_backend?.Reload();
@@ -482,7 +482,7 @@ public partial class WebUi : Node, IUiHost
 	/// <returns>The response.</returns>
 	private WebContent NotFound(string urlPath)
 	{
-		GD.PushWarning($"WebUi: {urlPath} not found in {ContentRoot}.");
+		GD.PushWarning($"GdomUi: {urlPath} not found in {ContentRoot}.");
 		return new WebContent(404, "text/plain; charset=utf-8", System.Text.Encoding.UTF8.GetBytes($"Not found: {urlPath}"));
 	}
 

@@ -1,11 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Run with: dotnet test addons/web_ui/tests -->
+  <!-- Run with: dotnet test addons/gdom_ui/tests -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
-    <RootNamespace>GodotWebUi.Tests</RootNamespace>
+    <RootNamespace>Gdom.Tests</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>

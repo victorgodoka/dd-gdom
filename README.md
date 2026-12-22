@@ -1,0 +1,402 @@
+<p align="center">
+  <img src="docs/banner.png" width="100%" alt="gDOM">
+</p>
+
+<p align="center">
+  <strong>Build your Godot 4 menus and HUDs with HTML, CSS, and JavaScript.</strong><br>
+  Keep your game logic in C# and connect it to the page with one <code>GdomUi</code> node.
+</p>
+
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/gdom/badge0-dark.png"><img src="docs/gdom/badge0-light.png" width="124" alt="Godot 4 .NET"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/gdom/badge1-dark.png"><img src="docs/gdom/badge1-light.png" width="306" alt="Platforms: macOS, Windows, Linux X11"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/gdom/badge2-dark.png"><img src="docs/gdom/badge2-light.png" width="103" alt="MIT license"></picture>
+</p>
+
+<p align="center">
+  <img src="docs/demo.gif" width="960" alt="The HTML page sends two pings to Godot and displays the replies and live statistics.">
+</p>
+
+<p align="center">
+  <a href="#install">Install</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#demo">Demo</a> ·
+  <a href="#platform-support">Platforms</a> ·
+  <a href="#the-gdomui-node">API</a> ·
+  <a href="#typed-messages-with-uirouter">TypeScript</a> ·
+  <a href="#export-your-game">Export</a> ·
+  <a href="#tests">Tests</a> ·
+  <a href="#support-gdom">Support</a>
+</p>
+
+Start with a single HTML file or bring a React, Vue, or Svelte build. gDOM (Godot + DOM) displays your files in the
+operating system’s native web view, so you ship your UI without bundling a browser engine.
+
+| What you want to build | How it works |
+| --- | --- |
+| A pause menu | Call `ShowUi()` to focus the menu and `HideUi()` to return control to the game. The page keeps running while hidden. |
+| A menu with the game visible behind it | Enable `TransparentBackground` on macOS or Windows and leave parts of the page transparent. |
+| A settings screen | Send a value to C# and show the result in the page. Use [UiRouter](#typed-messages-with-uirouter) for requests and replies. |
+
+<p align="center">
+  <img src="docs/transparent.png" width="720" alt="A transparent HTML pause menu over a Godot scene">
+</p>
+
+> [!IMPORTANT]
+> The web view fills the game window and sits above every Godot node. You can’t resize it to a panel
+> or draw Godot controls on top of it. While it’s visible, it takes keyboard and mouse input, including
+> over transparent areas. Call `HideUi()` when the player needs to control the game.
+
+## Demo
+
+<p align="center">
+  <img src="docs/demo.png" width="960" alt="GdomUi demo with the message log and system statistics">
+</p>
+
+The included demo recreates a Windows 7-style desktop with [7.css](https://khang-nd.github.io/7.css/).
+Open [GdomUiDemo.tscn](addons/gdom_ui/demo/GdomUiDemo.tscn) after [installation](#install), build the C# project, and press **F6**.
+Watch the game send stats every second, send a request from the desktop, then use the demo button
+to hide the desktop and return to the game.
+
+<details>
+<summary>Can’t see or interact with the demo in the Godot editor?</summary>
+
+On macOS and Linux, the embedded game window may hide the web view or prevent it from receiving input.
+Check the Godot output for a warning, turn off **Embed Game on Next Play** in the **Game** dock, and run
+the scene again. Windows supports the embedded game window.
+
+</details>
+
+## Platform support
+
+Use **Godot 4 .NET** with **C# 12** (.NET 8 or later). The tested combination is **Godot 4.8 and .NET 10**.
+Older versions are untested.
+
+| Platform | Native web view | Requirements | Transparent background |
+| --- | --- | --- | --- |
+| macOS | WKWebView | Built in | Yes |
+| Windows | WebView2 | WebView2 Runtime, included with Windows 11 and current Windows 10 installations | Yes |
+| Linux (X11) | WebKitGTK | `libgtk-3` and `libwebkit2gtk-4.1` | No |
+
+The Linux backend compiles but hasn’t been tested on a Linux machine.
+
+On Wayland, Android, iOS, and web exports, `GdomUi.IsSupported` returns `false` and the node ignores calls.
+If your game depends on the menu, read this property in `_Ready` or later and show an alternative UI.
+Before the node enters the tree, the property is always `false`.
+
+## Install
+
+1. Copy [addons/gdom_ui/](addons/gdom_ui/) into the same path in your game project. Keep `demo/` and `tests/`
+   only if you plan to use them.
+2. Open your game’s `.csproj`.
+3. Add `<Nullable>enable</Nullable>` to the existing `<PropertyGroup>`, unless it’s already there. The
+   project file that Godot generates doesn’t include it.
+4. Add this import before `</Project>`.
+
+   ```xml
+   <Import Project="addons/gdom_ui/GdomUi.props" />
+   ```
+
+5. Create the folder `res://ui/`.
+6. Put an empty `.gdignore` file inside it. This keeps Godot from importing web images and scripts as game
+   assets.
+
+<details>
+<summary>What does the import change?</summary>
+
+[GdomUi.props](addons/gdom_ui/GdomUi.props) embeds `bridge.js` and your web files in the game assembly,
+enables `AllowUnsafeBlocks`, and references `Microsoft.Web.WebView2` for Windows builds.
+The addon uses nullable annotations, which is why you enable them in the project file.
+
+</details>
+
+<details>
+<summary>Using a framework build folder such as web/dist?</summary>
+
+1. Set the build directory **above** the import in your `.csproj`.
+
+   ```xml
+   <PropertyGroup>
+     <GdomUiContentDir>web/dist</GdomUiContentDir>
+   </PropertyGroup>
+   ```
+
+2. Set the node’s `ContentRoot` to `res://web/dist` in the Inspector.
+3. Set `StartPage` if your entry file isn’t `index.html`.
+4. Put the empty `.gdignore` in `web/`, not in `web/dist`. Bundlers such as Vite empty the output folder on
+   each build, which would delete the file. A `.gdignore` in `web/` also keeps Godot out of `node_modules`.
+
+</details>
+
+## Quick start
+
+Build a mute button that asks Godot to mute or unmute the master bus. The button updates when C# sends
+back the actual mute state. [Install](#install) the addon first.
+
+### 1. Create the page
+
+Save this as `res://ui/index.html`. The page asks for the current state on load, so the button also works
+when the game starts muted.
+
+```html
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8">
+  <title>Audio settings</title>
+  <style>
+    body { margin: 0; display: grid; place-items: center; height: 100vh; background: #101827; }
+    button { padding: 1rem 2rem; border: 0; border-radius: 0.75rem; background: #91e6ff;
+             color: #101827; font: 600 1.25rem system-ui; cursor: pointer; }
+  </style>
+  <button disabled>Connecting…</button>
+  <script>
+    const button = document.querySelector("button");
+
+    window.__godotReceive = (state) => {
+      button.textContent = state === "muted" ? "Unmute audio" : "Mute audio";
+      button.disabled = false;
+    };
+
+    button.onclick = () => window.godotHost.post("audio.toggle");
+    window.godotHost.post("audio.state");
+  </script>
+</html>
+```
+
+### 2. Connect the scene
+
+1. Build the C# project, so Godot knows the `GdomUi` node type.
+2. Create a scene with a `Node` root named `AudioMenu`.
+3. Add a child of type `GdomUi` and name it `GdomUi`. Leave the Inspector defaults in place.
+4. Save the script below as `AudioMenu.cs`.
+5. Attach `AudioMenu.cs` to the root.
+
+```csharp
+using Godot;
+using Gdom;
+
+public partial class AudioMenu : Node
+{
+    public override void _Ready()
+    {
+        var ui = GetNode<GdomUi>("GdomUi");
+        int master = AudioServer.GetBusIndex("Master");
+
+        ui.MessageReceived += message =>
+        {
+            if (message == "audio.toggle")
+                AudioServer.SetBusMute(master, !AudioServer.IsBusMute(master));
+            else if (message != "audio.state")
+                return;
+
+            ui.Post(AudioServer.IsBusMute(master) ? "muted" : "unmuted");
+        };
+    }
+}
+```
+
+### 3. Run the scene
+
+1. Save the scene.
+2. Build the C# project again.
+3. Press **F6**.
+4. Click **Mute audio**. The label changes to **Unmute audio**, even if the scene has no sound playing.
+5. Click again to restore the original state.
+
+The channel passes strings unchanged. Choose your own format or use [UiRouter](#typed-messages-with-uirouter)
+for structured messages.
+
+| Direction | Send | Receive |
+| --- | --- | --- |
+| Page → Godot | `window.godotHost.post(text)` | `ui.MessageReceived` |
+| Godot → page | `ui.Post(text)` | `window.__godotReceive` |
+
+<p align="center">
+  <img src="docs/quick-start.png" width="800" alt="The Mute audio button in the running AudioMenu scene">
+</p>
+
+## The GdomUi node
+
+### Inspector properties
+
+<p align="center">
+  <img src="docs/inspector.png" width="456" alt="GdomUi properties in the Godot Inspector">
+</p>
+
+| Property | Default | Description |
+| --- | --- | --- |
+| `ContentRoot` | `res://ui` | The folder that contains your pages. |
+| `StartPage` | `index.html` | The first page the node loads, relative to `ContentRoot`. |
+| `ShowOnReady` | `true` | Shows the web view when the start page has loaded. A call to `ShowUi` or `HideUi` overrides it. |
+| `TransparentBackground` | `false` | Lets the game show through transparent areas of the page. The node reads it when it enters the tree. Linux doesn’t support it. |
+| `DeveloperTools` | `true` | Makes the web inspector available (right-click, then Inspect Element). Release builds always disable it. |
+
+### Methods, events, and state
+
+| Member | Description |
+| --- | --- |
+| `Post(string text)` | Calls `window.__godotReceive(text)` in the page. |
+| `MessageReceived` | Fires on the main thread for each `window.godotHost.post(text)` call. |
+| `ShowUi()` | Shows the web view and gives it keyboard focus. |
+| `HideUi()` | Hides the web view and returns keyboard focus to the game. The hidden page keeps running. |
+| `SetUiVisible(bool)` | Same as `ShowUi()` for `true` and `HideUi()` for `false`. |
+| `Navigate(string page)` | Loads another page from `ContentRoot`. The path can include a query string or a fragment. |
+| `EvaluateJavaScript(string script)` | Runs a script in the current page. It doesn’t return a result. |
+| `PageReady` | Fires each time a page has loaded and can receive messages. |
+| `IsSupported` | `true` if a web view is available on this platform. |
+| `IsPageReady` | `true` if the current page has loaded. |
+| `IsUiVisible` | `true` if the web view is visible. |
+
+### Loading, navigation, and debugging
+
+**Message queues.** If the page isn’t ready, `Post` queues the message. That includes calls you make before
+the node enters the tree. The node sends queued messages in order once the page is ready. Messages from the
+page wait until you add the first `MessageReceived` handler. `Navigate` discards messages still queued for
+the old page.
+
+**Visibility.** The node doesn’t show the web view before the first page has loaded. If you call `ShowUi`
+earlier, the web view appears when that page is ready.
+
+**Page addresses.** The node serves pages at `app://ui/`. If a path has no file extension and no file matches
+it, the node serves `StartPage`, so client-side routers such as React Router work. If a file is missing, the
+node returns a 404 and writes a warning to the Godot output.
+
+**External links.** The web view shows only `app://` pages. Links with the `http`, `https`, or `mailto` scheme
+open in the system’s default application. The web view blocks every other scheme.
+
+**Console output.** The Godot output shows `console.log`, `console.warn`, and `console.error` calls with a
+`[web]` prefix. It also shows uncaught errors and unhandled promise rejections.
+
+**Page crashes.** If the process that renders the page stops, the node writes a warning and reloads the page.
+Messages you post during the reload wait in the queue until the page is ready.
+
+## Typed messages with UiRouter
+
+`UiRouter` (C#) and `GodotBridge` (TypeScript) are optional. They use the same string channel. Each message is
+a JSON object with this structure:
+
+```json
+{ "type": "settings.save", "payload": { "volume": 0.8 }, "id": "7" }
+```
+
+A message with an `id` is a request. The router sends the handler’s return value in a `reply` message with the
+same `id`. A message without an `id` gets no reply.
+
+```mermaid
+sequenceDiagram
+    participant Page as Page (GodotBridge)
+    participant Game as Game (UiRouter)
+    Page->>Game: { type: "app.info", id: "1" }
+    Game-->>Page: { type: "reply", id: "1", payload: { version: "1.0" } }
+    Game->>Page: { type: "level.finished", payload: { won: true } }
+```
+
+### Game side
+
+Use the `GdomUi` node as `ui`. The settings example assumes your game defines `SaveRequest` and `Save`.
+
+```csharp
+var router = new UiRouter(ui);                              // GdomUi implements IUiHost
+router.On("app.info", () => new { version = "1.0" });       // the return value is the reply
+router.On<SaveRequest>("settings.save", r => Save(r));      // throw UiError to reply with an error
+router.Emit("level.finished", new { won = true });          // an event the page did not ask for
+```
+
+The router writes property names in camelCase and omits null values. If you register a second handler for the
+same type, `On` throws `ArgumentException`.
+
+The page receives only the error text you choose. This table shows the reply’s `error` value for each failure:
+
+| Failure in the game | `error` value in the reply |
+| --- | --- |
+| The handler throws `UiError("Disk full")` | `Disk full` |
+| The handler throws a different exception | `Internal error.` |
+| The router can’t deserialize the payload | `Invalid payload for '<type>'.` |
+| A typed handler receives no payload | `'<type>' requires a payload.` |
+| No handler is registered for the type | `Unknown message '<type>'.` |
+
+To log these failures in the game, subscribe to `router.Diagnostic`. It reports full exceptions, unknown types,
+and JSON the router can’t parse.
+
+### Page side
+
+Copy [bridge.ts](addons/gdom_ui/client/bridge.ts) next to your TypeScript module for this example.
+
+```ts
+import { GodotBridge } from "./bridge";
+
+interface Requests {
+  "app.info": { payload: void; reply: { version: string } };
+}
+
+interface Events {
+  "level.finished": { won: boolean };
+}
+
+export const godot = new GodotBridge<Requests, Events>();
+const info = await godot.request("app.info");
+console.log(info.version);
+const off = godot.on("level.finished", (result) => console.log(result.won));
+```
+
+- `request` returns a promise. If the request fails, the promise rejects with the game’s error text.
+- `on` returns a function. Call it to remove the listener.
+- `GodotBridge` connects to the game on the first call, not on import, so you can import the module during
+  prerender.
+- If the page isn’t running in the game, the first call throws `Godot host not found`.
+
+`bridge.ts` has no dependencies. You can also import it straight from the addon folder. If you use Vite and do
+that, add the addon path to `server.fs.allow`.
+
+## Export your game
+
+> [!WARNING]
+> Build the front end first, then rebuild the C# project before exporting. Otherwise, players may get an older UI.
+
+The Godot exporter doesn’t include raw web files, so `GdomUi.props` embeds every file in your content folder in
+the game assembly when you build. `GdomUi` reads each file from the project folder first. If the file isn’t
+there, `GdomUi` reads the embedded copy.
+
+On Windows, your players need the WebView2 Runtime. If it isn’t installed, the addon writes an error with the
+download link, and the game runs without the web view.
+
+## Tests
+
+The router files don’t use Godot, so you can run the router tests with only the .NET SDK:
+
+```sh
+dotnet test addons/gdom_ui/tests
+```
+
+To test the web view, run the demo scene with the self-test argument:
+
+```sh
+godot --path . addons/gdom_ui/demo/GdomUiDemo.tscn -- --gdom-selftest
+```
+
+The self-test logs each step with a `[demo]` prefix.
+
+1. It exchanges messages with the page.
+2. It navigates to the page with a different query string.
+3. It reloads the page.
+4. It tries a blocked URL.
+5. It hides the web view and shows it again.
+6. It quits the game.
+
+The self-test also requests a file that doesn’t exist and a path outside the content folder. The two
+"not found" warnings in the output are expected.
+
+## Support gDOM
+
+If gDOM helped you build a menu or HUD, you can buy me a coffee on Ko-fi. Your support helps me maintain the addon and test it across platforms.
+
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/H2H64LHFL)
+
+## Credits
+
+Pixel art for the transparent menu and social preview — <a href="https://www.magnific.com">designed by pikisuperstar - Magnific.com</a>.
+
+## License
+
+MIT. See [LICENSE](LICENSE). The copy of 7.css in the demo has a separate notice in
+[docs/7.css.LICENSE](docs/7.css.LICENSE).

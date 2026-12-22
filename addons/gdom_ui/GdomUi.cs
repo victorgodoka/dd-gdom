@@ -368,8 +368,9 @@ public partial class GdomUi : Node, IUiHost
 	/// </summary>
 	/// <remarks>
 	/// A headless run has no window to attach to and expects none, so it gets no backend and no warning.
-	/// Windows is the only platform whose view works inside the editor's embedded game window; elsewhere a
-	/// warning is written.
+	/// Windows is the only platform whose view works inside the editor's embedded game window. On macOS an
+	/// embedded game has no native window at all, so it gets no backend and a warning; on Linux a warning is
+	/// written and creation is still tried.
 	/// </remarks>
 	/// <returns>The backend, or <see langword="null"/> when the platform is unsupported or creation failed.</returns>
 	private IWebViewBackend? CreateBackend()
@@ -384,6 +385,11 @@ public partial class GdomUi : Node, IUiHost
 		if (!OperatingSystem.IsMacOS() && !windows && !linux)
 		{
 			GD.PushWarning($"GdomUi: native web views are not supported on {OS.GetName()} ({DisplayServer.GetName()}).");
+			return null;
+		}
+		if (Engine.IsEmbeddedInEditor() && OperatingSystem.IsMacOS())
+		{
+			GD.PushWarning("GdomUi: the game is embedded in the editor, where macOS gives it no native window to hold the web view, so the UI is disabled. Turn off 'Embed Game on Next Play' in the Game dock and run again.");
 			return null;
 		}
 		if (Engine.IsEmbeddedInEditor() && !windows)

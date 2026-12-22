@@ -8,7 +8,11 @@ namespace Gdom;
 /// <param name="Status">The HTTP status code.</param>
 /// <param name="MimeType">The <c>Content-Type</c> of the body.</param>
 /// <param name="Body">The response body.</param>
-internal readonly record struct WebContent(int Status, string MimeType, byte[] Body);
+/// <param name="CrossOrigin">
+/// Whether pages of other origins, such as a web page in an iframe, may read the response. Off for mounted
+/// folders, which can hold the player's data.
+/// </param>
+internal readonly record struct WebContent(int Status, string MimeType, byte[] Body, bool CrossOrigin = true);
 
 /// <summary>
 /// Settings a platform backend needs to create its native web view.

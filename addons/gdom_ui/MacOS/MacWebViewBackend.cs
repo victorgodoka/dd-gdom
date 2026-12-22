@@ -409,13 +409,15 @@ internal sealed unsafe class MacWebViewBackend : IWebViewBackend
             }
 
             var body = content.Body ?? [];
-            var headers = ObjC.Dictionary(
-            [
+            var fields = new List<KeyValuePair<string, string>>
+            {
                 new("Content-Type", content.MimeType ?? "application/octet-stream"),
                 new("Content-Length", body.Length.ToString()),
                 new("Cache-Control", "no-store"),
-                new("Access-Control-Allow-Origin", "*"),
-            ]);
+            };
+            if (content.CrossOrigin)
+                fields.Add(new("Access-Control-Allow-Origin", "*"));
+            var headers = ObjC.Dictionary(fields);
             var response = ObjC.InitHttpResponse(ObjC.Alloc("NSHTTPURLResponse"), url, content.Status, ObjC.String("HTTP/1.1"), headers);
             ObjC.Send(task, "didReceiveResponse:", response);
             ObjC.Release(response);

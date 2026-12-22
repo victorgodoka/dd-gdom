@@ -280,7 +280,7 @@ internal sealed partial class WindowsWebViewBackend : IWebViewBackend
 			content = new WebContent(500, "text/plain; charset=utf-8", "Internal error"u8.ToArray());
 		}
 
-		var headers = $"Content-Type: {content.MimeType ?? "application/octet-stream"}\r\nCache-Control: no-store\r\nAccess-Control-Allow-Origin: *";
+		var headers = $"Content-Type: {content.MimeType ?? "application/octet-stream"}\r\nCache-Control: no-store{(content.CrossOrigin ? "\r\nAccess-Control-Allow-Origin: *" : "")}";
 		var reason = content.Status switch { 200 => "OK", 404 => "Not Found", _ => "Error" };
 		return environment.CreateWebResourceResponse(new MemoryStream(content.Body ?? []), content.Status, reason, headers);
 	}

@@ -31,6 +31,13 @@ namespace Gdom;
 /// project's <c>.csproj</c> embeds from the built front end.
 /// </para>
 /// <para>
+/// <see cref="Mount"/> serves one more folder under a URL prefix, so the page can read files the game creates or
+/// downloads while it runs with <c>fetch</c>, <c>&lt;img&gt;</c> and the like, on the same origin. After
+/// <c>Mount("data", "user://downloads")</c>, <c>app://ui/data/file.json</c> is <c>user://downloads/file.json</c>.
+/// A mounted folder is read-only, is read from disk on every request, hides a folder of the same name in
+/// <see cref="ContentRoot"/>, and answers 404 for a missing file instead of serving <see cref="StartPage"/>.
+/// </para>
+/// <para>
 /// The view is native, so it always draws above the game and covers the whole window. Hide it with
 /// <see cref="HideUi"/> while the game itself needs the screen. macOS, Windows and Linux on X11 are supported; on other
 /// platforms <see cref="IsSupported"/> is false and every call is ignored. Only <c>app://</c> pages are shown
@@ -109,6 +116,12 @@ public partial class GdomUi : Node, IUiHost
 	/// Whether no web view could be created, so every call is ignored.
 	/// </summary>
 	private bool _unsupported;
+
+	/// <summary>
+	/// The mounted folders by URL prefix. Replaced by a new copy on every change and never altered in place,
+	/// because <see cref="ResolveContent"/> reads it from the web view's callback.
+	/// </summary>
+	private volatile Dictionary<string, string> _mounts = new(StringComparer.Ordinal);
 
 	/// <summary>
 	/// Gets or sets the folder pages are served from, such as <c>res://ui</c>.
@@ -364,6 +377,55 @@ public partial class GdomUi : Node, IUiHost
 	public void EvaluateJavaScript(string script) => _backend?.EvaluateJavaScript(script);
 
 	/// <summary>
+	/// Serves a folder under a URL prefix, so <c>app://ui/</c> followed by the prefix and a file path reads that
+	/// file from the folder. Works before the node enters the tree and at any time after.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// While mounted, the prefix hides a folder of the same name in <see cref="ContentRoot"/>. Files are read
+	/// from disk on every request, never from the assembly, and a missing file is a 404 even without an
+	/// extension. The page can only read the folder, and pages of other origins, such as a web page in an
+	/// iframe, cannot read it at all. Symbolic links and junctions inside the folder are not followed: a path
+	/// through one is a 404. The folder itself may be a link.
+	/// </para>
+	/// <para>
+	/// A request that arrives while the game is writing a file gets whatever is on disk at that moment, so
+	/// write to a temporary file and rename it over the final one. A file that exists and cannot be read is a 500.
+	/// </para>
+	/// </remarks>
+	/// <param name="urlPrefix">A single path segment, such as <c>data</c>. Slashes at either end are ignored.</param>
+	/// <param name="folder">The folder to serve: a <c>user://</c> or <c>res://</c> path, or an absolute path.</param>
+	/// <exception cref="ArgumentException">
+	/// <paramref name="urlPrefix"/> is empty, has a slash in the middle or is <c>..</c>, or
+	/// <paramref name="folder"/> is empty.
+	/// </exception>
+	public void Mount(string urlPrefix, string folder)
+	{
+		var prefix = (urlPrefix ?? "").Trim('/');
+		if (prefix.Length == 0 || prefix.Contains('/') || prefix == "..")
+			throw new ArgumentException($"'{urlPrefix}' is not a single path segment.", nameof(urlPrefix));
+		if (string.IsNullOrEmpty(folder))
+			throw new ArgumentException("The folder is empty.", nameof(folder));
+		_mounts = new Dictionary<string, string>(_mounts, StringComparer.Ordinal) { [prefix] = folder };
+	}
+
+	/// <summary>
+	/// Stops serving the folder mounted under a URL prefix, so the prefix is looked up in
+	/// <see cref="ContentRoot"/> again.
+	/// </summary>
+	/// <param name="urlPrefix">The prefix given to <see cref="Mount"/>. Slashes at either end are ignored.</param>
+	/// <returns><see langword="true"/> when the prefix was mounted.</returns>
+	public bool Unmount(string urlPrefix)
+	{
+		var prefix = (urlPrefix ?? "").Trim('/');
+		var mounts = new Dictionary<string, string>(_mounts, StringComparer.Ordinal);
+		if (!mounts.Remove(prefix))
+			return false;
+		_mounts = mounts;
+		return true;
+	}
+
+	/// <summary>
 	/// Creates the native backend for the current platform.
 	/// </summary>
 	/// <remarks>
@@ -567,8 +629,12 @@ public partial class GdomUi : Node, IUiHost
 	}
 
 	/// <summary>
-	/// Maps the path of an <c>app://ui/</c> URL to a file under <see cref="ContentRoot"/>.
+	/// Maps the path of an <c>app://ui/</c> URL to a file in a mounted folder or under <see cref="ContentRoot"/>.
 	/// </summary>
+	/// <remarks>
+	/// A path whose first segment is a mounted prefix is answered from that folder alone, without falling back
+	/// to <see cref="ContentRoot"/> or <see cref="StartPage"/>.
+	/// </remarks>
 	/// <param name="urlPath">The decoded URL path, starting with <c>/</c>.</param>
 	/// <returns>The file, or a 404 response.</returns>
 	private WebContent ResolveContent(string urlPath)
@@ -578,11 +644,15 @@ public partial class GdomUi : Node, IUiHost
 		if (relative.Length == 0)
 			relative = startFile;
 		if (relative.Split('/').Any(segment => segment == ".."))
-			return NotFound(urlPath);
+			return NotFound(urlPath, ContentRoot);
+
+		var slash = relative.IndexOf('/');
+		if (_mounts.TryGetValue(slash < 0 ? relative : relative[..slash], out var folder))
+			return (TryReadMounted(folder, slash < 0 ? "" : relative[(slash + 1)..]) ?? NotFound(urlPath, folder)) with { CrossOrigin = false };
 
 		return TryRead(relative)
 			?? (Path.HasExtension(relative) ? null : TryRead(startFile))
-			?? NotFound(urlPath);
+			?? NotFound(urlPath, ContentRoot);
 	}
 
 	/// <summary>
@@ -610,13 +680,74 @@ public partial class GdomUi : Node, IUiHost
 	}
 
 	/// <summary>
+	/// Reads a file from a mounted folder on disk.
+	/// </summary>
+	/// <param name="folder">The mounted folder.</param>
+	/// <param name="relative">The path relative to the folder.</param>
+	/// <returns>
+	/// The file, a 500 response when it exists and could not be read, or <see langword="null"/> when it is
+	/// missing, outside the folder or reached through a link.
+	/// </returns>
+	private static WebContent? TryReadMounted(string folder, string relative)
+	{
+		var root = folder.SimplifyPath();
+		var rootPrefix = root.EndsWith('/') ? root : root + "/";
+		var path = root.PathJoin(relative).SimplifyPath();
+		if (!path.StartsWith(rootPrefix, StringComparison.Ordinal) || HasLinkBelow(root, path[rootPrefix.Length..]))
+			return null;
+		if (!Godot.FileAccess.FileExists(path))
+			return null;
+
+		using var file = Godot.FileAccess.Open(path, Godot.FileAccess.ModeFlags.Read);
+		var error = file is null ? Godot.FileAccess.GetOpenError() : Error.Ok;
+		byte[] body = [];
+		if (file is not null)
+		{
+			body = file.GetBuffer((long)file.GetLength());
+			error = file.GetError();
+		}
+		if (error is Error.Ok)
+			return new WebContent(200, MimeTypes.For(path), body);
+
+		GD.PushWarning($"GdomUi: could not read {path}: {error}.");
+		return new WebContent(500, "text/plain; charset=utf-8", System.Text.Encoding.UTF8.GetBytes($"Could not read: {relative}"));
+	}
+
+	/// <summary>
+	/// Checks whether a path inside a mounted folder goes through a symbolic link or a junction, which could
+	/// lead out of the folder. The folder itself may be a link.
+	/// </summary>
+	/// <param name="root">The mounted folder.</param>
+	/// <param name="relative">The simplified path below the folder.</param>
+	/// <returns><see langword="true"/> when the file or a folder on the way to it is a link.</returns>
+	private static bool HasLinkBelow(string root, string relative)
+	{
+		var current = ProjectSettings.GlobalizePath(root);
+		foreach (var segment in relative.Split('/', StringSplitOptions.RemoveEmptyEntries))
+		{
+			current = current.PathJoin(segment);
+			try
+			{
+				if (new FileInfo(current).LinkTarget is not null)
+					return true;
+			}
+			catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/// <summary>
 	/// Builds a 404 response and reports the missing file.
 	/// </summary>
 	/// <param name="urlPath">The requested path.</param>
+	/// <param name="folder">The folder the file was looked up in.</param>
 	/// <returns>The response.</returns>
-	private WebContent NotFound(string urlPath)
+	private static WebContent NotFound(string urlPath, string folder)
 	{
-		GD.PushWarning($"GdomUi: {urlPath} not found in {ContentRoot}.");
+		GD.PushWarning($"GdomUi: {urlPath} not found in {folder}.");
 		return new WebContent(404, "text/plain; charset=utf-8", System.Text.Encoding.UTF8.GetBytes($"Not found: {urlPath}"));
 	}
 

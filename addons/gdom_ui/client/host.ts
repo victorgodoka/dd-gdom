@@ -61,10 +61,15 @@ function install(): void {
   });
 
   const pending = new Map<string, { resolve(value: unknown): void; reject(error: Error): void }>();
+  const documentId = Math.random().toString(36).slice(2);
   let nextId = 1;
 
   /**
    * Asks the game to run one of its internal methods.
+   *
+   * @remarks
+   * The id carries a random part for this document. An answer can arrive after a navigation, and it must not
+   * settle a call that the next page made with the same number.
    *
    * @param method - The method name, such as `storage.get`.
    * @param params - The method's arguments.
@@ -73,7 +78,7 @@ function install(): void {
    */
   const call = (method: string, params: Record<string, unknown>): Promise<unknown> =>
     new Promise((resolve, reject) => {
-      const id = String(nextId++);
+      const id = `${documentId}:${nextId++}`;
       pending.set(id, { resolve, reject });
       try {
         send("godot", InternalPrefix + JSON.stringify({ id, method, params }));

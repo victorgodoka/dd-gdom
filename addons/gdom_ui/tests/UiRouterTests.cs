@@ -84,6 +84,39 @@ public sealed class UiRouterTests
 	}
 
 	/// <summary>
+	/// A <see cref="UiError"/> with an empty message still sends its text and code, so the page sees a failure.
+	/// </summary>
+	[Fact]
+	public void EmptyUiErrorMessageIsStillSent()
+	{
+		var host = new FakeUiHost();
+		new UiRouter(host).On("buy", () => throw new UiError(string.Empty, "sold_out"));
+
+		host.FromPage("""{"type":"buy","id":"1"}""");
+
+		var reply = Assert.Single(host.Posted);
+		Assert.Equal(string.Empty, reply.Error);
+		Assert.Equal("sold_out", reply.Code);
+	}
+
+	/// <summary>
+	/// A page message with its own <c>code</c> field of another type is still handled.
+	/// </summary>
+	[Theory]
+	[InlineData("500")]
+	[InlineData("{\"a\":[1]}")]
+	[InlineData("true")]
+	public void ForeignCodeFieldIsIgnored(string code)
+	{
+		var host = new FakeUiHost();
+		new UiRouter(host).On("report", () => "ok");
+
+		host.FromPage($$"""{"type":"report","code":{{code}},"id":"4"}""");
+
+		Assert.Null(Assert.Single(host.Posted).Error);
+	}
+
+	/// <summary>
 	/// A <see cref="UiError"/> created with a code sends that code.
 	/// </summary>
 	[Fact]

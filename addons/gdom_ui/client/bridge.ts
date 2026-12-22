@@ -350,7 +350,8 @@ export class GodotBridge<R extends RequestMap<R>, E> {
       const waiting = this.pending.get(message.id);
       if (!waiting) return;
       this.pending.delete(message.id);
-      if (message.error) waiting.reject(new GdomError(message.code ?? "request_rejected", message.error));
+      if (message.error !== undefined || message.code !== undefined)
+        waiting.reject(new GdomError(message.code ?? "request_rejected", message.error ?? ""));
       else waiting.resolve(message.payload);
       return;
     }

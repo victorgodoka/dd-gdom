@@ -59,9 +59,10 @@ ${text}`);
       })
     });
     const pending = /* @__PURE__ */ new Map();
+    const documentId = Math.random().toString(36).slice(2);
     let nextId = 1;
     const call = (method, params) => new Promise((resolve, reject) => {
-      const id = String(nextId++);
+      const id = `${documentId}:${nextId++}`;
       pending.set(id, { resolve, reject });
       try {
         send("godot", InternalPrefix + JSON.stringify({ id, method, params }));

@@ -9,8 +9,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- The router does not use Godot, so its sources compile here as they are. -->
+    <!-- The router and the storage do not use Godot, so their sources compile here as they are. -->
     <Compile Include="../Router/**/*.cs" Link="Router/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="../Storage/**/*.cs" Link="Storage/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

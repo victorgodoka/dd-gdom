@@ -22,6 +22,10 @@ namespace Gdom;
 /// Console output is forwarded to Godot's output.
 /// </para>
 /// <para>
+/// Every page also gets <c>window.gdom</c>: <c>gdom.storage</c> reads and writes <see cref="Storage"/>, and
+/// gamepad input is forwarded to the page as <c>gdom:gamepad</c> events while the view is shown.
+/// </para>
+/// <para>
 /// Exported games do not contain raw web files, so each file is looked up first under <see cref="ContentRoot"/>
 /// and then as an assembly resource named <c>GdomUi:</c> followed by its <c>res://</c> path, which the
 /// project's <c>.csproj</c> embeds from the built front end.
@@ -51,6 +55,7 @@ public partial class GdomUi : Node, IUiHost
 	private readonly List<string> _queuedScripts = new();
 	private readonly List<string> _pendingIncoming = new();
 	private Action<string>? _messageReceived;
+	private UiStorage? _storage;
 	private IWebViewBackend? _backend;
 	private string? _pendingPage;
 	private bool? _visibilityRequest;
@@ -92,6 +97,29 @@ public partial class GdomUi : Node, IUiHost
 	public bool DeveloperTools { get; set; } = true;
 
 	/// <summary>
+	/// Gets or sets the file that <c>gdom.storage</c> and <see cref="Storage"/> keep their values in. Read the
+	/// first time the storage is used.
+	/// </summary>
+	[Export]
+	public string StoragePath { get; set; } = "user://gdom_storage.json";
+
+	/// <summary>
+	/// Gets or sets whether gamepad buttons and axes are sent to the page as <c>gdom:gamepad</c> events while the
+	/// view is shown. Godot keeps receiving the gamepad either way.
+	/// </summary>
+	[Export]
+	public bool ForwardGamepad { get; set; } = true;
+
+	/// <summary>
+	/// Gets the storage the page uses as <c>gdom.storage</c>, so the game can read and write the same values.
+	/// </summary>
+	/// <remarks>
+	/// Nodes that share a <see cref="StoragePath"/> each keep their own copy in memory and would overwrite each
+	/// other. Give each node its own file, or use one node.
+	/// </remarks>
+	public UiStorage Storage => _storage ??= new UiStorage(ProjectSettings.GlobalizePath(StoragePath));
+
+	/// <summary>
 	/// Raised on the main thread with the text of each <c>window.godotHost.post</c> call. Messages that arrive
 	/// before the first handler is added are kept and delivered to it.
 	/// </summary>
@@ -129,6 +157,10 @@ public partial class GdomUi : Node, IUiHost
 	/// <summary>
 	/// Creates the native view and loads the start page, each time the node enters the tree.
 	/// </summary>
+	/// <remarks>
+	/// Without a web view, the messages queued so far are dropped: nothing will ever read the queue, so it must
+	/// not grow.
+	/// </remarks>
 	public override void _EnterTree()
 	{
 		if (_backend is not null)
@@ -136,7 +168,6 @@ public partial class GdomUi : Node, IUiHost
 		_backend = CreateBackend();
 		if (_backend is null)
 		{
-			// Nothing will ever read the queue, so it must not grow.
 			_unsupported = true;
 			_queuedScripts.Clear();
 			return;
@@ -175,6 +206,43 @@ public partial class GdomUi : Node, IUiHost
 		_hasShownPage = false;
 		_awaitingNavigation = false;
 		_documentReady = false;
+	}
+
+	/// <summary>
+	/// Sends gamepad input to the page while the view is shown and <see cref="ForwardGamepad"/> is on.
+	/// </summary>
+	/// <remarks>
+	/// The web view takes the keyboard and the mouse, but Godot still receives the gamepad, so this is how a page
+	/// reads it on every platform. Each event runs one script in the page; a stick that moves sends one event a
+	/// frame. A paused tree stops this method unless the node's process mode is <c>Always</c>.
+	/// </remarks>
+	/// <param name="event">The input event.</param>
+	public override void _Input(InputEvent @event)
+	{
+		if (!ForwardGamepad || _backend is null || !IsUiVisible || !IsPageReady)
+			return;
+		var detail = @event switch
+		{
+			InputEventJoypadButton button => JsonSerializer.Serialize(new
+			{
+				type = "button",
+				device = button.Device,
+				index = (int)button.ButtonIndex,
+				pressed = button.Pressed,
+				value = button.Pressed ? 1f : 0f,
+			}),
+			InputEventJoypadMotion motion => JsonSerializer.Serialize(new
+			{
+				type = "axis",
+				device = motion.Device,
+				index = (int)motion.Axis,
+				pressed = Mathf.Abs(motion.AxisValue) >= 0.5f,
+				value = motion.AxisValue,
+			}),
+			_ => null,
+		};
+		if (detail is not null)
+			_backend.EvaluateJavaScript($"window.dispatchEvent(new CustomEvent('gdom:gamepad',{{detail:{detail}}}))");
 	}
 
 	/// <summary>
@@ -252,6 +320,11 @@ public partial class GdomUi : Node, IUiHost
 	/// <summary>
 	/// Creates the native backend for the current platform.
 	/// </summary>
+	/// <remarks>
+	/// A headless run has no window to attach to and expects none, so it gets no backend and no warning.
+	/// Windows is the only platform whose view works inside the editor's embedded game window; elsewhere a
+	/// warning is written.
+	/// </remarks>
 	/// <returns>The backend, or <see langword="null"/> when the platform is unsupported or creation failed.</returns>
 	private IWebViewBackend? CreateBackend()
 	{
@@ -260,7 +333,6 @@ public partial class GdomUi : Node, IUiHost
 #if GODOT_WINDOWS
 		windows = OperatingSystem.IsWindows();
 #endif
-		// A headless run has no window to attach to, and expects none.
 		if (DisplayServer.GetName() == "headless")
 			return null;
 		if (!OperatingSystem.IsMacOS() && !windows && !linux)
@@ -268,7 +340,6 @@ public partial class GdomUi : Node, IUiHost
 			GD.PushWarning($"GdomUi: native web views are not supported on {OS.GetName()} ({DisplayServer.GetName()}).");
 			return null;
 		}
-		// On Windows the view works inside the editor's embedded game window.
 		if (Engine.IsEmbeddedInEditor() && !windows)
 			GD.PushWarning("GdomUi: the game is embedded in the editor, where the native web view may not appear or get input. Turn off 'Embed Game on Next Play' in the Game dock to use it.");
 
@@ -332,9 +403,20 @@ public partial class GdomUi : Node, IUiHost
 	/// <summary>
 	/// Passes a page message to the handlers, or keeps it until one is added.
 	/// </summary>
+	/// <remarks>
+	/// Calls from the injected bridge to the addon itself, such as <c>gdom.storage.get</c>, are answered here and
+	/// never reach the handlers.
+	/// </remarks>
 	/// <param name="text">The message text.</param>
 	private void DeliverIncoming(string text)
 	{
+		if (text.StartsWith(UiHostCalls.Prefix, StringComparison.Ordinal))
+		{
+			var answer = UiHostCalls.Handle(text[UiHostCalls.Prefix.Length..], Storage, message => GD.PushError($"GdomUi: {message}"));
+			if (answer is not null)
+				_backend?.EvaluateJavaScript($"window.__gdomSettle({answer})");
+			return;
+		}
 		if (_messageReceived is null)
 			_pendingIncoming.Add(text);
 		else
